@@ -104,7 +104,7 @@ printf '| D-02 | y |\n' >> docs/compatibility.md; git add docs
 printf '// D-02\n' >> src/main.rs; git add src
 expect_commit fail "Change main (D-02)
 
-Behavior: changed" "a named difference missing from the Japanese list fails" "names D-02, which the changed lines of docs/compatibility.jp.md"
+Behavior: changed" "a named difference missing from the Japanese list fails" "names D-02, which has no row in docs/compatibility.jp.md"
 
 new_repo c11; changed_src; unreleased_entry; design_both
 printf '| D-02 | y |\n' >> docs/compatibility.md
@@ -114,7 +114,13 @@ expect_commit pass "Change main (D-02)
 
 Behavior: changed" "a named difference added to both lists passes"
 
-new_repo c12; printf '// see D-09\n' >> src/main.rs; git add src
+new_repo c15; printf 'more\n' >> docs/design.md; printf 'more\n' >> docs/design.jp.md; git add docs
+expect_commit pass "Reword the design of D-01" "a message naming an existing difference without changing its row passes"
+
+new_repo c16; printf 'more\n' >> docs/design.md; printf 'more\n' >> docs/design.jp.md; git add docs
+expect_commit fail "Describe D-03" "a message naming a difference without a row fails" "names D-03, which has no row in docs/compatibility.md"
+
+new_repo c12;printf '// see D-09\n' >> src/main.rs; git add src
 expect_commit fail "Mention a difference
 
 Behavior: unchanged" "a reference to a difference without a row fails" "D-09 is mentioned but has no row in docs/compatibility.md"
@@ -151,6 +157,28 @@ base=$(git rev-parse HEAD)
 changed_src; git commit -q -m "Move main" -m "Behavior: unchanged"
 if sh "$script" range "$base" HEAD >"$work/out" 2>&1; then got=pass; else got=fail; fi
 verdict pass "$got" "a declared commit in the range passes"
+
+expect_range() { # <pass|fail> <base> <label> [text the failure must print]
+  if sh "$script" range "$2" HEAD >"$work/out" 2>&1; then got=pass; else got=fail; fi
+  verdict "$1" "$got" "$3" "${4:-}"
+}
+
+new_repo r04
+base=$(git rev-parse HEAD)
+printf '// see D-09\n' >> src/main.rs; git add src; git commit -q -m "Mention a difference" -m "Behavior: unchanged"
+expect_range fail "$base" "a reference without a row at the head fails" "D-09 is mentioned but has no row in docs/compatibility.md"
+
+new_repo r05
+base=$(git rev-parse HEAD)
+changed_src; git commit -q -m "Change main" -m "Behavior: changed"
+expect_range fail "$base" "a behavior change without changelog and docs fails" "adds no line under"
+
+new_repo r06
+base=$(git rev-parse HEAD)
+printf '| D-02 | y |\n' >> docs/compatibility.md
+printf 'more\n' >> docs/compatibility.jp.md; git add docs
+git commit -q -m "Add D-02"
+expect_range fail "$base" "a named difference missing from the Japanese list fails" "names D-02, which has no row in docs/compatibility.jp.md"
 
 printf '%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

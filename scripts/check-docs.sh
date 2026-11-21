@@ -9,8 +9,8 @@
 #   trailer; whether behavior changed is the author's declaration.
 # - `Behavior: changed` adds a line under `## [Unreleased]` in CHANGELOG.md
 #   and changes at least one document under docs/.
-# - Every D-xx or O-xx the message names appears in the changed lines of both
-#   docs/compatibility.md and docs/compatibility.jp.md.
+# - Every D-xx or O-xx the message names has a row in both
+#   docs/compatibility.md and docs/compatibility.jp.md after the commit.
 # - A document under docs/ that has a translation, X.md beside X.jp.md,
 #   changes together with it.
 # Over the resulting tree, every D-xx and O-xx a living document or src/
@@ -56,8 +56,8 @@ check_change() {
 
   for id in $(clean_message "$message" | grep -o -w -E '[DO]-[0-9]{2}' | sort -u); do
     for list in docs/compatibility.md docs/compatibility.jp.md; do
-      diff_of "$list" | grep -E '^[-+][^-+]' | grep -q -w -- "$id" ||
-        complain "$label: names $id, which the changed lines of $list do not mention"
+      show "$list" | grep -q -E "^\| $id \|" ||
+        complain "$label: names $id, which has no row in $list"
     done
   done
 
