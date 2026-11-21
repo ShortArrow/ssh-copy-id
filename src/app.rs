@@ -419,10 +419,7 @@ fn write_keys(
             windows_install_input(install.target, text),
         ),
     };
-    let mut install_args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
-    install_args.extend(install.common.iter().cloned());
-    install_args.push(invocation.destination.clone());
-    install_args.push(command);
+    let install_args = remote_command_args(install.common, &invocation.destination, command);
     let installed = run_ssh(ssh, &install_args, &input, false)?;
     if installed.status == Some(255) && !has_report_line(&installed.stdout) {
         return stop(
@@ -483,10 +480,7 @@ fn detect_family(
     if let Some(family) = invocation.target_os {
         return Ok(family);
     }
-    let mut args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
-    args.extend(common.iter().cloned());
-    args.push(invocation.destination.clone());
-    args.push(PROBE_COMMAND.to_string());
+    let args = remote_command_args(common, &invocation.destination, PROBE_COMMAND.to_string());
     let reply = run_ssh(ssh, &args, b"", false)?;
     stop_if_interrupted(env, NOTHING_WRITTEN)?;
     match shell_family::classify(&reply.stdout) {
@@ -494,6 +488,17 @@ fn detect_family(
         None if reply.status == Some(255) => stop(UNCONNECTED_FAMILY),
         None => Ok(ShellFamily::UnixLike),
     }
+}
+
+/// The arguments of a run that sends `command` to `destination` without a
+/// terminal: `RequestTTY=no` before the shared `common` arguments, so the user's
+/// `-o` cannot turn it back on for that run.
+fn remote_command_args(common: &[String], destination: &str, command: String) -> Vec<String> {
+    let mut args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
+    args.extend(common.iter().cloned());
+    args.push(destination.to_string());
+    args.push(command);
+    args
 }
 
 /// Runs `ssh -V` and warns when the client is not one the fixtures have tested.
