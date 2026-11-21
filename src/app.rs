@@ -647,14 +647,19 @@ fn common_args(invocation: &Invocation, env: &Environment) -> Vec<String> {
         args.push(port.clone());
     }
     for option in &invocation.ssh_options {
-        let (flag, value) = match option {
-            SshOption::Option(value) => ("-o", value),
-            SshOption::Config(value) => ("-F", value),
-        };
+        let (flag, value) = flag_and_value(option);
         args.push(flag.to_string());
-        args.push(value.clone());
+        args.push(value.to_string());
     }
     args
+}
+
+/// The `ssh` flag that passes `option` on, and its value.
+fn flag_and_value(option: &SshOption) -> (&'static str, &str) {
+    match option {
+        SshOption::Option(value) => ("-o", value),
+        SshOption::Config(value) => ("-F", value),
+    }
 }
 
 fn batch_mode(env: &Environment) -> bool {
@@ -684,10 +689,7 @@ fn login_command(invocation: &Invocation, identity: HintIdentity) -> String {
         words.push(port.clone());
     }
     for option in &invocation.ssh_options {
-        let (flag, value) = match option {
-            SshOption::Option(value) => ("-o", value),
-            SshOption::Config(value) => ("-F", value),
-        };
+        let (flag, value) = flag_and_value(option);
         words.push(flag.to_string());
         words.push(sh_quote(value));
     }
