@@ -975,8 +975,7 @@ upstream states none: its own `getopts` has already stopped at the destination,
 so it expects a host name there. Reason to differ: a value given as data, such
 as a host name a script reads from an inventory, runs a local command. The
 tested clients refuse such a destination after `--` with "hostname contains
-invalid characters" (validation C02); a client without that check takes it as
-a host name, which does not resolve. The login hint keeps upstream's form,
+invalid characters" (validation C02). The login hint keeps upstream's form,
 because it is printed, not run. This is difference D-25.
 
 The forces are parity with upstream's arguments, which `-x` shows, against a
