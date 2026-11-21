@@ -1,0 +1,156 @@
+#!/bin/sh
+# Tests for check-docs.sh: each case builds a throwaway repository, stages a
+# change, and expects the commit-msg check, or the range check, to pass or fail.
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+script="$here/check-docs.sh"
+pass=0
+fail=0
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# A repository holding the documents the check reads and one commit.
+new_repo() {
+  repo="$work/$1"
+  git init -q "$repo"
+  cd "$repo" || exit 1
+  git config user.email test@example.invalid
+  git config user.name test
+  git config commit.gpgsign false
+  git config core.autocrlf false
+  mkdir -p src docs scripts
+  printf 'fn main() {}\n' > src/main.rs
+  printf '| ID |\n| D-01 | x |\n' > docs/compatibility.md
+  printf '| ID |\n| D-01 | x |\n' > docs/compatibility.jp.md
+  printf '| U-01 | x |\n' > docs/definitions.md
+  printf '| U-01 | x |\n' > docs/definitions.jp.md
+  printf 'design\n' > docs/design.md
+  printf 'design\n' > docs/design.jp.md
+  printf 'record\n' > docs/validation.md
+  printf '# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-01-01\n\n- old\n' > CHANGELOG.md
+  cp "$script" scripts/check-docs.sh
+  git add -A
+  git commit -q -m "Start"
+}
+
+# Runs the commit-msg check on the staged change with message $2 and expects $1.
+expect_commit() { # <pass|fail> <message> <label> [text the failure must print]
+  printf '%s\n' "$2" > "$work/msg"
+  if sh "$script" commit-msg "$work/msg" >"$work/out" 2>&1; then got=pass; else got=fail; fi
+  verdict "$1" "$got" "$3" "${4:-}"
+}
+
+verdict() { # <want> <got> <label> [text the failure must print]
+  if [ "$1" = "$2" ] && { [ -z "${4:-}" ] || grep -q -F -- "$4" "$work/out"; }; then
+    pass=$((pass + 1))
+    printf '  ok   %s\n' "$3"
+  else
+    fail=$((fail + 1))
+    printf '  FAIL want=%s got=%s  %s\n' "$1" "$2" "$3"
+    sed 's/^/       /' "$work/out"
+  fi
+}
+
+changed_src() { printf 'fn main() { let _ = 1; }\n' > src/main.rs; git add src/main.rs; }
+unreleased_entry() {
+  printf '# Changelog\n\n## [Unreleased]\n\n- new\n\n## [0.1.0] - 2026-01-01\n\n- old\n' > CHANGELOG.md
+  git add CHANGELOG.md
+}
+design_both() { printf 'more\n' >> docs/design.md; printf 'more\n' >> docs/design.jp.md; git add docs; }
+
+echo "commit-msg"
+
+new_repo c01; changed_src
+expect_commit fail "Change main" "a src change without a Behavior trailer fails" "without a 'Behavior: changed'"
+
+new_repo c02; changed_src
+expect_commit pass "Move main
+
+Behavior: unchanged" "a src change declared unchanged passes"
+
+new_repo c03; changed_src; design_both
+expect_commit fail "Change main
+
+Behavior: changed" "a behavior change without a changelog entry fails" "adds no line under"
+
+new_repo c04; changed_src; unreleased_entry
+expect_commit fail "Change main
+
+Behavior: changed" "a behavior change without a docs change fails" "changes no document under docs/"
+
+new_repo c05; changed_src; unreleased_entry; design_both
+expect_commit pass "Change main
+
+Behavior: changed" "a behavior change with changelog and both docs passes"
+
+new_repo c06; changed_src; design_both
+printf '# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-01-01\n\n- old\n- late\n' > CHANGELOG.md; git add CHANGELOG.md
+expect_commit fail "Change main
+
+Behavior: changed" "a changelog entry under a released version fails" "adds no line under"
+
+new_repo c07; printf 'more\n' >> docs/design.md; git add docs
+expect_commit fail "Edit the design" "an English document changed without its translation fails" "but not its counterpart docs/design.jp.md"
+
+new_repo c08; printf 'more\n' >> docs/design.jp.md; git add docs
+expect_commit fail "Edit the design" "a translation changed without its English document fails" "but not its counterpart docs/design.md"
+
+new_repo c09; printf 'more\n' >> docs/validation.md; git add docs
+expect_commit pass "Record a run" "a document without a translation changes alone"
+
+new_repo c10; changed_src; unreleased_entry; design_both
+printf '| D-02 | y |\n' >> docs/compatibility.md; git add docs
+printf '// D-02\n' >> src/main.rs; git add src
+expect_commit fail "Change main (D-02)
+
+Behavior: changed" "a named difference missing from the Japanese list fails" "names D-02, which the changed lines of docs/compatibility.jp.md"
+
+new_repo c11; changed_src; unreleased_entry; design_both
+printf '| D-02 | y |\n' >> docs/compatibility.md
+printf '| D-02 | y |\n' >> docs/compatibility.jp.md; git add docs
+printf '// D-02\n' >> src/main.rs; git add src
+expect_commit pass "Change main (D-02)
+
+Behavior: changed" "a named difference added to both lists passes"
+
+new_repo c12; printf '// see D-09\n' >> src/main.rs; git add src
+expect_commit fail "Mention a difference
+
+Behavior: unchanged" "a reference to a difference without a row fails" "D-09 is mentioned but has no row in docs/compatibility.md"
+
+new_repo c13; printf '// see U-02\n' >> src/main.rs; git add src
+expect_commit fail "Mention a definition
+
+Behavior: unchanged" "a reference to a definition without a row fails" "U-02 is mentioned but has no row in docs/definitions.md"
+
+new_repo c14; changed_src
+expect_commit pass "Move main
+
+Behavior: unchanged
+# Please enter the commit message for your changes." "comment lines of the editor are ignored"
+
+echo "range"
+
+new_repo r01
+git rm -q scripts/check-docs.sh; git commit -q -m "Drop the check"
+changed_src; git commit -q -m "Change main without a trailer"
+mkdir -p scripts; cp "$script" scripts/check-docs.sh; git add scripts; git commit -q -m "Bring the check back"
+base=$(git rev-list --max-parents=0 HEAD)
+if sh "$script" range "$base" HEAD >"$work/out" 2>&1; then got=pass; else got=fail; fi
+verdict pass "$got" "a commit made before the check existed is not checked"
+
+new_repo r02
+base=$(git rev-parse HEAD)
+changed_src; git commit -q -m "Change main without a trailer"
+if sh "$script" range "$base" HEAD >"$work/out" 2>&1; then got=pass; else got=fail; fi
+verdict fail "$got" "a commit after the check existed is checked" "Change main without a trailer: changes src/"
+
+new_repo r03
+base=$(git rev-parse HEAD)
+changed_src; git commit -q -m "Move main" -m "Behavior: unchanged"
+if sh "$script" range "$base" HEAD >"$work/out" 2>&1; then got=pass; else got=fail; fi
+verdict pass "$got" "a declared commit in the range passes"
+
+printf '%s passed, %s failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
