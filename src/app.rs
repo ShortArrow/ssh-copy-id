@@ -496,9 +496,17 @@ fn detect_family(
 fn remote_command_args(common: &[String], destination: &str, command: String) -> Vec<String> {
     let mut args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
     args.extend(common.iter().cloned());
-    args.push(destination.to_string());
+    push_destination(&mut args, destination);
     args.push(command);
     args
+}
+
+/// Ends the options with `--` and adds `destination`, so a destination
+/// starting with `-` is a host name to `ssh`, never an option such as
+/// `-oProxyCommand=…` (D-25).
+fn push_destination(args: &mut Vec<String>, destination: &str) {
+    args.push("--".to_string());
+    args.push(destination.to_string());
 }
 
 /// Runs `ssh -V` and warns when the client is not one the fixtures have tested.
@@ -543,7 +551,7 @@ fn other_candidates(
         "IdentitiesOnly=yes".to_string(),
     ];
     config_args.extend(common.iter().cloned());
-    config_args.push(destination.to_string());
+    push_destination(&mut config_args, destination);
     let config = run_ssh(ssh, &config_args, b"", true)?;
     stop_if_interrupted(env, NOTHING_WRITTEN)?;
     if config.status != Some(0) {
@@ -717,7 +725,7 @@ fn probe_args(identity: &str, log: &Path, common: &[String], destination: &str) 
     .map(|s| s.to_string())
     .collect();
     args.extend(common.iter().cloned());
-    args.push(destination.to_string());
+    push_destination(&mut args, destination);
     args.push("exit".to_string());
     args
 }
@@ -1195,6 +1203,7 @@ mod tests {
                 "RequestTTY=no",
                 "-a",
                 "-x",
+                "--",
                 "u@h",
                 &windows_install_command()
             ]
@@ -1251,7 +1260,15 @@ mod tests {
         let (args, stdin, capture_stderr) = run.ssh.call("family");
         assert_eq!(
             args,
-            &["-o", "RequestTTY=no", "-a", "-x", "u@h", PROBE_COMMAND]
+            &[
+                "-o",
+                "RequestTTY=no",
+                "-a",
+                "-x",
+                "--",
+                "u@h",
+                PROBE_COMMAND
+            ]
         );
         assert!(stdin.is_empty());
         assert!(!capture_stderr);
@@ -1606,6 +1623,7 @@ mod tests {
             "User=x",
             "-F",
             "cfg",
+            "--",
             "u@h",
             "exit",
         ]
@@ -1615,6 +1633,38 @@ mod tests {
         assert_eq!(args, &expected);
         assert!(stdin.is_empty());
         assert!(capture_stderr);
+    }
+
+    #[test]
+    fn a72_a_destination_starting_with_a_dash_reaches_ssh_after_double_dash() {
+        let mut invocation = invocation();
+        invocation.destination = "-oProxyCommand=calc".into();
+        let run = execute_with(
+            &invocation,
+            files(),
+            false,
+            false,
+            FakeSsh::new()
+                .probe(255, DENIED)
+                .installs(INSTALLED)
+                .probe(0, ACCEPTED),
+        );
+        assert_eq!(
+            run.ssh.kinds(),
+            ["version", "config", "probe", "family", "install", "probe"]
+        );
+        for (args, _, _) in &run.ssh.calls[1..] {
+            let at = args
+                .iter()
+                .position(|arg| arg == "-oProxyCommand=calc")
+                .expect("destination present");
+            assert_eq!(args[at - 1], "--", "{args:?}");
+            assert_eq!(
+                args.iter().filter(|arg| *arg == "--").count(),
+                1,
+                "{args:?}"
+            );
+        }
     }
 
     #[test]
@@ -1708,6 +1758,7 @@ mod tests {
             "User=x",
             "-F",
             "cfg",
+            "--",
             "u@h",
         ]
         .iter()

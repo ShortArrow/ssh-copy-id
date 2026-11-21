@@ -963,6 +963,31 @@ default, which allocates no terminal for a command with redirected input. Reason
 to differ: a run that never ends without reporting an outcome. This is
 difference D-15.
 
+### Recorded Difference: The Destination Is Never an Option
+
+Every `ssh` run puts `--` immediately before the destination, so `ssh` reads a
+destination that starts with `-` as a host name, never as an option. Upstream
+passes the destination through `"$@"` without `--`. Given
+`ssh-copy-id -- -oProxyCommand=…`, its probe's `ssh` reads the destination as
+the option `ProxyCommand`, takes the next word, `exit`, as the host, and runs
+the proxy command on the local machine. Apparent intent, inferred because
+upstream states none: its own `getopts` has already stopped at the destination,
+so it expects a host name there. Reason to differ: a value given as data, such
+as a host name a script reads from an inventory, runs a local command. The
+tested clients refuse such a destination after `--` with "hostname contains
+invalid characters" (validation C02); a client without that check takes it as
+a host name, which does not resolve. The login hint keeps upstream's form,
+because it is printed, not run. This is difference D-25.
+
+The forces are parity with upstream's arguments, which `-x` shows, against a
+destination that can run a local command. Two alternatives are refused:
+
+- Rejecting a destination that starts with `-` in this tool's own parser would
+  add a message of its own and guard only the arguments that parser sees. `--`
+  sits where `ssh`'s options end, in the one function that adds the destination
+  to every run, and leaves the host name rules to the client.
+- Keeping upstream's arguments leaves the local command reachable from data.
+
 The agent is whichever one the SSH client selects through `SSH_AUTH_SOCK` and
 `IdentityAgent`; `ssh-add -L` reads `SSH_AUTH_SOCK` only, so a host-specific
 `IdentityAgent` can list different keys. This matches upstream and is documented,

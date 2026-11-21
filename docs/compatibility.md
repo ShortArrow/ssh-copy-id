@@ -43,6 +43,7 @@ is in the [validation matrix](validation.md#matrix).
 | D-22 | Writes OpenWrt root's and Haiku's own targets even when `-t` names another path. | Writes the `-t` path on every destination; the OpenWrt target applies only without `-t`. | [Explicit target](design.md#recorded-difference-explicit-target-on-openwrt) |
 | D-23 | Connects once without authentication to read the server version, also under `-n -f`. On a NetScreen destination, looks for `ssh-dss` in the base64 field, so every key, DSA included, is skipped as "Non-dsa"; nothing is installed and the status is 1. | Does not detect NetScreen and makes no version connection; a NetScreen destination is taken as Unix-like (D-12) and exits 1 with no result line (D-19). | [NetScreen](design.md#recorded-difference-netscreen-destinations) |
 | D-24 | Without `-t`, installs into `config/settings/ssh/authorized_keys` when `uname -s` prints `Haiku`. | Uses `.ssh/authorized_keys` on Haiku as anywhere else. | [Haiku](design.md#recorded-difference-haiku-destinations) |
+| D-25 | Passes the destination to `ssh` without `--`; one starting with `-`, such as `-oProxyCommand=…`, is read as an option. | Puts `--` before the destination in every `ssh` run. | [Destination never an option](design.md#recorded-difference-the-destination-is-never-an-option) |
 
 ## Destination Differences
 

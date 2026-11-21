@@ -20,6 +20,13 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
   key not written, instead of as a write whose partial line could not be
   removed; the file was never changed.
 
+### Security
+
+- Every `ssh` run passes `--` before the destination, so a destination starting
+  with `-`, such as `-oProxyCommand=…` after `ssh-copy-id --`, is no longer read
+  as an `ssh` option that runs a local command (D-25). The `-x` trace shows the
+  `--`.
+
 ## [0.1.2] - 2026-10-25
 
 ### Added
