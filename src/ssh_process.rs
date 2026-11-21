@@ -8,9 +8,15 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// Runs `ssh` found on `PATH`, or the program given to `SystemSsh::with_program`,
-/// and `ssh-add` found on `PATH`, with their standard streams on files in a new
-/// directory inside `stream_parent`.
+/// Runs `ssh`, or the program given to `SystemSsh::with_program`, and
+/// `ssh-add`, with their standard streams on files in a new directory inside
+/// `stream_parent`.
+///
+/// A program named without a directory is found as `std::process::Command`
+/// finds it. Elsewhere that is `PATH`, as upstream's shell does. On Windows,
+/// `std` looks first in the directory of this executable, then in the system
+/// and Windows directories, and only then on `PATH`; so an `ssh.exe` beside
+/// `ssh-copy-id.exe` runs instead of the one on `PATH`.
 pub struct SystemSsh {
     program: OsString,
     agent_program: OsString,
@@ -18,12 +24,12 @@ pub struct SystemSsh {
 }
 
 impl SystemSsh {
-    /// Uses `ssh` from `PATH`, as upstream does.
+    /// Uses `ssh`, found as the type's documentation describes.
     pub fn new() -> SystemSsh {
         SystemSsh::with_program("ssh")
     }
 
-    /// Uses the given program instead of `ssh` from `PATH`.
+    /// Uses the given program instead of `ssh`.
     pub fn with_program(program: impl Into<OsString>) -> SystemSsh {
         SystemSsh {
             program: program.into(),
