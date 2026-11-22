@@ -10,12 +10,8 @@ use crate::installed_check::{
 };
 use crate::key_input::InputError;
 use crate::remote_script::{TargetPath, sh_quote};
-#[cfg(test)]
-use crate::shell_family::ShellFamily;
 use crate::trace::command_line;
 use crate::windows_script::ADMIN_KEY_FILE;
-#[cfg(test)]
-use crate::windows_script::{windows_install_command, windows_install_input};
 use key_selection::{HintIdentity, SelectedKey, Selection, select_keys};
 use std::cell::RefCell;
 use std::io::{self, Write};
@@ -696,8 +692,9 @@ mod tests {
     use super::*;
     use crate::cli_args::{Force, KeySelection};
     use crate::remote_script::{TargetPath, install_command};
-    use crate::shell_family::PROBE_COMMAND;
+    use crate::shell_family::{PROBE_COMMAND, ShellFamily};
     use crate::trace::command_line;
+    use crate::windows_script::{windows_install_command, windows_install_input};
     use std::cell::{Cell, RefCell};
     use std::collections::{HashMap, HashSet};
     use std::ffi::OsString;
