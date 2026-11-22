@@ -55,7 +55,10 @@ sh scripts/install-hooks.sh
 ```
 
 The hook sees only the staged change, so on `git commit --amend` it checks just
-what the amendment adds; CI checks the whole commit.
+what the amendment adds; CI checks the whole commit. On a push to `main`, CI
+checks the commits the push added. When the previous tip is unknown, as after a
+force-push or on a manual run, it checks only the `D-xx`, `O-xx` and `U-xx`
+references.
 
 ## Documentation
 
