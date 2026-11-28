@@ -93,11 +93,20 @@ try {
     $env:SSH_ASKPASS = $askpass
     $env:SSH_ASKPASS_REQUIRE = 'force'
     foreach ($name in 'fixtureadmin', 'fixtureuser') {
-        Invoke-Native "the first logon of $name" {
-            & (Join-Path $openssh 'ssh.exe') -F none -T -p $Port -o PreferredAuthentications=password `
-                -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes `
-                -o "UserKnownHostsFile=$knownHosts" -o ConnectTimeout=10 "$name@127.0.0.1" exit
-        } | Out-Null
+        try {
+            Invoke-Native "the first logon of $name" {
+                & (Join-Path $openssh 'ssh.exe') -F none -T -p $Port -o PreferredAuthentications=password `
+                    -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes `
+                    -o "UserKnownHostsFile=$knownHosts" -o ConnectTimeout=10 "$name@127.0.0.1" exit
+            } | Out-Null
+        } catch {
+            Write-Output 'sshd_config, without comments:'
+            Get-Content -LiteralPath $sshdConfig | Where-Object { $_ -match '^\s*[^#\s]' } | ForEach-Object { "  $_" }
+            Write-Output 'sshd events:'
+            Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 15 -ErrorAction SilentlyContinue |
+                ForEach-Object { "  $($_.Message)" }
+            throw
+        }
         if (-not (Test-Path -LiteralPath "C:\Users\$name")) { throw "The profile of $name is not C:\Users\$name." }
     }
 } finally {
