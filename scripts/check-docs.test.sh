@@ -197,7 +197,7 @@ new_repo h02; git rm -q scripts/check-docs.sh; git commit -q -m "Drop the check"
 expect_hook pass "Change main" "on a branch without the check the hook says so and passes" "scripts/check-docs.sh is not on this branch"
 
 new_repo h03; install_hook; rm scripts/check-docs.sh; mkdir scripts/check-docs.sh; changed_src
-expect_hook fail "Change main" "a check that is there but cannot run still refuses"
+expect_hook fail "Change main" "a check that is there but cannot run still refuses" "cannot be read as a file"
 
 new_repo h04; mkdir -p .git/hooks
 printf '#!/bin/sh\n# Installed by scripts/install-hooks.sh.\nexit 0\n' > .git/hooks/commit-msg

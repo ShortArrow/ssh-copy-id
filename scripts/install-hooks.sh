@@ -15,6 +15,10 @@ if [ ! -e "$check" ]; then
   echo "commit-msg: scripts/check-docs.sh is not on this branch; nothing to check" >&2
   exit 0
 fi
+if [ ! -f "$check" ] || [ ! -r "$check" ]; then
+  echo "commit-msg: scripts/check-docs.sh is here but cannot be read as a file" >&2
+  exit 1
+fi
 sh "$check" commit-msg "$1" || exit 1'
 
 if [ -e "$hook" ] && [ "$(sed -n 2p "$hook")" != "$marker" ]; then
