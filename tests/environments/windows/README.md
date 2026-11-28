@@ -56,8 +56,10 @@ provisioning. It installs and starts OpenSSH Server on port 22222, creates
 `fixtureadmin` and `fixtureuser` with the fixture password, and initializes
 both profiles through one password logon each. The runner's `sshd_config`
 admits only `administrators` and `openssh users` (`AllowGroups`), so
-`fixtureuser` also joins OpenSSH Users; the configuration itself changes only
-in its port. It also installs an
+`fixtureuser` also joins OpenSSH Users. The configuration changes in two
+places: the port, and a `Match User fixtureuser` block whose
+`AuthorizedKeysFile` reads `.ssh/authorized_keys` and
+`C:/ssh-copy-id-w08/keys`, the target outside the profile that v11 and v12 use. It also installs an
 administrator control key, writes a known-hosts file from the host key files,
 and sets the default shell. It refuses to run anywhere but a GitHub-hosted
 runner, because it changes accounts, a service, and the registry.

@@ -50,9 +50,13 @@ if (-not (Test-Path -LiteralPath $sshdConfig)) {
     Start-Service -Name sshd
     Stop-Service -Name sshd
 }
-# Only the port changes; the default configuration, its administrator key-file
-# Match block included, is what the tests expect.
+# The port changes, and fixtureuser also reads the key file outside the profile
+# that v11 and v12 target. The rest of the default configuration, its
+# administrator key-file Match block included, is what the tests expect.
 $config = [IO.File]::ReadAllText($sshdConfig) -replace '(?m)^#?Port\s+\d+\s*$', "Port $Port"
+if ($config -notmatch '(?m)^Match User fixtureuser') {
+    $config = $config.TrimEnd() + "`n`nMatch User fixtureuser`n       AuthorizedKeysFile .ssh/authorized_keys C:/ssh-copy-id-w08/keys`n"
+}
 [IO.File]::WriteAllText($sshdConfig, $config, [Text.UTF8Encoding]::new($false))
 Invoke-Native 'sshd -t' { & (Join-Path $openssh 'sshd.exe') -t } | Out-Null
 Restart-Service -Name sshd
