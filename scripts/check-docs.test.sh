@@ -180,5 +180,33 @@ printf 'more\n' >> docs/compatibility.jp.md; git add docs
 git commit -q -m "Add D-02"
 expect_range fail "$base" "a named difference missing from the Japanese list fails" "names D-02, which has no row in docs/compatibility.jp.md"
 
+echo "hook"
+
+# Runs the hook install-hooks.sh installs on message $2 and expects $1.
+expect_hook() { # <pass|fail> <message> <label> [text the output must print]
+  printf '%s\n' "$2" > "$work/msg"
+  if sh .git/hooks/commit-msg "$work/msg" >"$work/out" 2>&1; then got=pass; else got=fail; fi
+  verdict "$1" "$got" "$3" "${4:-}"
+}
+install_hook() { sh "$here/install-hooks.sh" >/dev/null 2>&1; }
+
+new_repo h01; install_hook; changed_src
+expect_hook fail "Change main" "the hook refuses what the check refuses" "Behavior:"
+
+new_repo h02; git rm -q scripts/check-docs.sh; git commit -q -m "Drop the check"; install_hook; changed_src
+expect_hook pass "Change main" "on a branch without the check the hook says so and passes" "scripts/check-docs.sh is not on this branch"
+
+new_repo h03; install_hook; rm scripts/check-docs.sh; mkdir scripts/check-docs.sh; changed_src
+expect_hook fail "Change main" "a check that is there but cannot run still refuses"
+
+new_repo h04; mkdir -p .git/hooks
+printf '#!/bin/sh\n# Installed by scripts/install-hooks.sh.\nexit 0\n' > .git/hooks/commit-msg
+install_hook; changed_src
+expect_hook fail "Change main" "reinstalling replaces an earlier version of this hook" "Behavior:"
+
+new_repo h05; mkdir -p .git/hooks; printf '#!/bin/sh\nexit 0\n' > .git/hooks/commit-msg
+if sh "$here/install-hooks.sh" >"$work/out" 2>&1; then got=pass; else got=fail; fi
+verdict fail "$got" "another commit-msg hook is left alone" "is not this hook"
+
 printf '%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
