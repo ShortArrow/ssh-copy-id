@@ -97,3 +97,29 @@ jobs:
         run: cargo test --locked --test openwrt_destination -- --ignored --test-threads=1
       - name: Difference report against the pinned upstream script (P01; fails only on harness errors)
         run: cargo test --locked --test p01_golden -- --ignored --nocapture
+
+  windows-fixture:
+    # The runner itself is the destination: sshd on 127.0.0.1, one job per
+    # sshd default shell. tests/environments/windows/README.md says what the
+    # dockur guest checks that this job does not.
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [cmd, WindowsPowerShell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Make this runner the Windows destination
+        shell: pwsh
+        env:
+          DEFAULT_SHELL: ${{ matrix.shell }}
+        run: ./tests/environments/windows/Initialize-RunnerFixture.ps1 -Shell $env:DEFAULT_SHELL -WorkDirectory "$env:RUNNER_TEMP/windows-fixture"
+      - name: CLI against this runner (stage 2 requirements)
+        run: cargo test --locked --test windows_destination -- --ignored --test-threads=1

@@ -38,7 +38,8 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-The Windows destination fixture is run by hand; see
+CI runs the Windows destination tests against the Windows runner itself. The
+dockur guest is run by hand for what the runner cannot check; see
 [tests/environments/windows](tests/environments/windows/README.md).
 
 CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) over every commit of

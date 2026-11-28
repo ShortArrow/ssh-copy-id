@@ -45,6 +45,32 @@ disks ran there for the product's Windows tests, `tests/windows_destination.rs`
 exposed KVM. The broader ACL matrix remains pending. See the [validation matrix](../../../docs/validation.md)
 for scope and findings.
 
+## CI Runner Fixture
+
+The CI `windows-fixture` job makes the GitHub-hosted `windows-latest` runner its
+own destination and runs the ignored tests of
+[windows_destination.rs](../../windows_destination.rs) against `127.0.0.1`,
+once for each sshd default shell: `cmd.exe`, Windows PowerShell, and `pwsh`.
+[Initialize-RunnerFixture.ps1](Initialize-RunnerFixture.ps1) does the
+provisioning. It installs and starts OpenSSH Server on port 22222, creates
+`fixtureadmin` and `fixtureuser` with the fixture password, and initializes
+both profiles through one password logon each. It also installs an
+administrator control key, writes a known-hosts file from the host key files,
+and sets the default shell. It refuses to run anywhere but a GitHub-hosted
+runner, because it changes accounts, a service, and the registry.
+
+The runner cannot check these, so they stay with the dockur guest:
+
+- WSL in the destination (validation row W10). The runner has no nested
+  virtualization for WSL 2.
+- A Windows 11 client edition. The runner is Windows Server, and its OpenSSH
+  Server version is the one that image ships.
+- Client and destination on different machines. On the runner both share one
+  `C:\ProgramData\ssh` and one OpenSSH installation.
+- A profile created by an interactive console sign-in. The runner creates it
+  through an sshd password logon.
+- The guest hang described under [Readiness and Troubleshooting](#readiness-and-troubleshooting).
+
 ## Start a Fixture
 
 From the repository root:
