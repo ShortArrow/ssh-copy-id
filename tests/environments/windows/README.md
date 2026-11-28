@@ -54,7 +54,10 @@ once for each sshd default shell: `cmd.exe`, Windows PowerShell, and `pwsh`.
 [Initialize-RunnerFixture.ps1](Initialize-RunnerFixture.ps1) does the
 provisioning. It installs and starts OpenSSH Server on port 22222, creates
 `fixtureadmin` and `fixtureuser` with the fixture password, and initializes
-both profiles through one password logon each. It also installs an
+both profiles through one password logon each. The runner's `sshd_config`
+admits only `administrators` and `openssh users` (`AllowGroups`), so
+`fixtureuser` also joins OpenSSH Users; the configuration itself changes only
+in its port. It also installs an
 administrator control key, writes a known-hosts file from the host key files,
 and sets the default shell. It refuses to run anywhere but a GitHub-hosted
 runner, because it changes accounts, a service, and the registry.

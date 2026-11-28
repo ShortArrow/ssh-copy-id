@@ -71,6 +71,12 @@ foreach ($account in @(
         Add-LocalGroupMember -Group $group.Name -Member $user
     }
 }
+# Where OpenSSH ships with `AllowGroups administrators "openssh users"`, as on
+# Windows Server, a standard user logs in only as a member of OpenSSH Users.
+$opensshUsers = Get-LocalGroup -Name 'OpenSSH Users' -ErrorAction SilentlyContinue
+if ($opensshUsers -and -not (Get-LocalGroupMember -Group $opensshUsers.Name | Where-Object { $_.Name -like '*\fixtureuser' })) {
+    Add-LocalGroupMember -Group $opensshUsers.Name -Member 'fixtureuser'
+}
 
 Write-Output 'Known hosts'
 $deadline = (Get-Date).AddSeconds(60)
