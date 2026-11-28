@@ -121,5 +121,10 @@ jobs:
         env:
           DEFAULT_SHELL: ${{ matrix.shell }}
         run: ./tests/environments/windows/Initialize-RunnerFixture.ps1 -Shell $env:DEFAULT_SHELL -WorkDirectory "$env:RUNNER_TEMP/windows-fixture"
+      - name: Check that sshd runs commands in that default shell
+        shell: pwsh
+        env:
+          DEFAULT_SHELL: ${{ matrix.shell }}
+        run: ./tests/environments/windows/Test-RunnerDefaultShell.ps1 -Shell $env:DEFAULT_SHELL
       - name: CLI against this runner (stage 2 requirements)
         run: cargo test --locked --test windows_destination -- --ignored --test-threads=1
