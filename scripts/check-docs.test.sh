@@ -136,6 +136,12 @@ expect_commit pass "Move main
 Behavior: unchanged
 # Please enter the commit message for your changes." "comment lines of the editor are ignored"
 
+new_repo c17; changed_src; design_both
+printf '# Changelog\n\n1\n2\n3\n4\n5\n\n## [Unreleased]\n\n- new\n\n## [0.1.0] - 2026-01-01\n\n- old\n' > CHANGELOG.md; git add CHANGELOG.md
+expect_commit pass "Change main
+
+Behavior: changed" "a one-line entry below line 9 of the changelog passes"
+
 echo "range"
 
 new_repo r01
