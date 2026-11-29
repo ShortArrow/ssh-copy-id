@@ -150,6 +150,12 @@ expect_commit fail "Change main
 
 Behavior: changed" "blank CRLF lines in a CRLF changelog are no entry" "adds no line under"
 
+new_repo c19; changed_src
+expect_commit fail "Change main
+
+Behavior: changed
+Behavior: unchanged" "a message declaring both behaviors fails" "both 'Behavior: changed' and 'Behavior: unchanged'"
+
 echo "range"
 
 new_repo r01

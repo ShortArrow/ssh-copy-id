@@ -6,7 +6,7 @@
 #
 # For each commit:
 # - A change under src/ carries a `Behavior: changed` or `Behavior: unchanged`
-#   trailer; whether behavior changed is the author's declaration.
+#   trailer, not both; whether behavior changed is the author's declaration.
 # - `Behavior: changed` adds a line under `## [Unreleased]` in CHANGELOG.md
 #   and changes at least one document under docs/.
 # - Every D-xx or O-xx the message names has a row in both
@@ -40,7 +40,12 @@ check_change() {
   label=$1
   message=$2
   paths=$(changed_paths)
-  behavior=$(clean_message "$message" | git interpret-trailers --parse | sed -n 's/^Behavior: *//p' | tail -n 1)
+  declared=$(clean_message "$message" | git interpret-trailers --parse | sed -n 's/^Behavior: *//p')
+  behavior=$(printf '%s\n' "$declared" | tail -n 1)
+  if printf '%s\n' "$declared" | grep -q -x changed && printf '%s\n' "$declared" | grep -q -x unchanged; then
+    complain "$label: declares both 'Behavior: changed' and 'Behavior: unchanged'"
+    behavior=changed
+  fi
 
   if printf '%s\n' "$paths" | grep -q '^src/'; then
     case $behavior in
