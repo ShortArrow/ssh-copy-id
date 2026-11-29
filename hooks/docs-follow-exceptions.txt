@@ -1,0 +1,3 @@
+# Commits that change a script with no README or docs/ page in the same commit,
+# each with why nothing there needed to follow.
+c4ad8ad4db3db15be7a5c6ba5cbdda2a6e598b0d CONTRIBUTING.md already says the hook stops a commit when the check is present; this makes that hold under dash.

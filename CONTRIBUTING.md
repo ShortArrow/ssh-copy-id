@@ -14,6 +14,20 @@ two sentences and names any difference (`D-xx`, `O-xx`) it adds or changes. The
 design documents state only the current design; see
 [Documentation](#documentation).
 
+A commit that changes `src/` ends its message with one trailer saying whether
+the program behaves differently afterwards:
+
+```text
+Behavior: unchanged
+```
+
+or `Behavior: changed`. Structural and behavioral changes go in separate
+commits, so each commit has one answer. A behavioral commit carries its
+documentation with it: an entry under `[Unreleased]` in the
+[changelog](#changelog), the documents under `docs/` that state the new
+behavior, both language versions of each, and the comparison row in both
+versions of the differences list for each `D-xx` or `O-xx` its message names.
+
 ## Checks
 
 CI runs these on every pull request; run them before pushing:
@@ -24,8 +38,29 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-The Windows destination fixture is run by hand; see
+CI runs the Windows destination tests against the Windows runner itself. The
+dockur guest is run by hand for what the runner cannot check; see
 [tests/environments/windows](tests/environments/windows/README.md).
+
+CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) over every commit of
+a pull request. It refuses a commit that breaks the rules in
+[Branches and pull requests](#branches-and-pull-requests). It also refuses a
+document under `docs/` changed without its translation, and a `D-xx`, `O-xx` or
+`U-xx` that `src/` or a living document mentions but no row defines in both
+language versions. It does not judge whether the documents are right, or whether
+a commit marked `Behavior: unchanged` really is; review does. To run the same
+check on each commit in your clone, install the commit-msg hook once:
+
+```sh
+sh scripts/install-hooks.sh
+```
+
+The hook sees only the staged change, so on `git commit --amend` it checks just
+what the amendment adds; CI checks the whole commit. On a branch that does not
+have `scripts/check-docs.sh` yet, the hook says so and lets the commit through. On a push to `main`, CI
+checks the commits the push added. When the previous tip is unknown, as after a
+force-push or on a manual run, it checks only the `D-xx`, `O-xx` and `U-xx`
+references.
 
 ## Documentation
 

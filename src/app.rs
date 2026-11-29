@@ -1,6 +1,7 @@
 //! One run of the CLI: from the selected keys to the reported outcome.
 
 mod key_selection;
+mod write;
 
 use crate::cli_args::{Invocation, SshOption};
 use crate::default_key::DirEntryTime;
@@ -8,22 +9,19 @@ use crate::installed_check::{
     CheckResult, classify, is_certificate, is_tested_client, other_candidates_matching,
 };
 use crate::key_input::InputError;
-use crate::remote_script::{TargetPath, install_command, install_input, sh_quote};
-use crate::result_line::{Outcome, parse_report};
-use crate::shell_family::{self, PROBE_COMMAND, ShellFamily};
+use crate::remote_script::{TargetPath, sh_quote};
 use crate::trace::command_line;
-use crate::windows_script::{ADMIN_KEY_FILE, windows_install_command, windows_install_input};
+use crate::windows_script::ADMIN_KEY_FILE;
 use key_selection::{HintIdentity, SelectedKey, Selection, select_keys};
 use std::cell::RefCell;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use write::{Install, Written, write_keys};
 
 /// The key file on Unix-like destinations, relative to the home directory.
 pub const TARGET: &str = ".ssh/authorized_keys";
 
 const NOTHING_WRITTEN: &str = "interrupted; nothing was written";
-const UNCONNECTED_FAMILY: &str =
-    "ssh exited with status 255 before the shell family was detected; nothing was written";
 const MULTI_LINE_TARGET: &str =
     "the -t path contains a line feed, which cannot be sent as one line";
 const CERTIFICATE_REASON: &str =
@@ -380,120 +378,12 @@ fn announce_batch_mode(env: &Environment, err: &mut dyn Write) {
     }
 }
 
-/// What the installation script reported for a complete write.
-struct Written {
-    /// The key lines it appended.
-    added: usize,
-    /// The file it wrote, as it reported it.
-    target: String,
-}
-
-/// Where and how the installation connection writes.
-struct Install<'a> {
-    /// The `-t` path, or `None` for the default target.
-    target: Option<&'a TargetPath>,
-    /// The arguments every `ssh` run of the invocation shares.
-    common: &'a [String],
-}
-
-/// Detects the destination's shell family, then sends `text`, holding `sent`
-/// key lines, to the installation script and
-/// returns its report when every key was written; any other outcome stops the
-/// run with what may have changed. A message names the target the script
-/// reported, or the one asked for when it reported none.
-fn write_keys(
-    ssh: &mut dyn Ssh,
-    invocation: &Invocation,
-    env: &Environment,
-    install: &Install,
-    text: &[u8],
-    sent: usize,
-) -> Result<Written, Stop> {
-    let (command, input) = match detect_family(ssh, invocation, env, install.common)? {
-        ShellFamily::UnixLike => (
-            install_command(install.target, invocation.trace),
-            install_input(install.target, text),
-        ),
-        ShellFamily::Windows => (
-            windows_install_command(),
-            windows_install_input(install.target, text),
-        ),
-    };
-    let mut install_args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
-    install_args.extend(install.common.iter().cloned());
-    install_args.push(invocation.destination.clone());
-    install_args.push(command);
-    let installed = run_ssh(ssh, &install_args, &input, false)?;
-    if installed.status == Some(255) && !has_report_line(&installed.stdout) {
-        return stop(
-            "ssh exited with status 255 before the installation script reported \
-                    anything; if authentication failed, nothing was written"
-                .to_string(),
-        );
-    }
-    let report = parse_report(&installed.stdout);
-    let target = report
-        .keys
-        .first()
-        .map(|key| String::from_utf8_lossy(&key.path).into_owned())
-        .unwrap_or_else(|| {
-            install
-                .target
-                .map_or(TARGET, TargetPath::as_str)
-                .to_string()
-        });
-    let added = report
-        .keys
-        .iter()
-        .filter(|k| k.status == crate::result_line::KeyStatus::Added)
-        .count();
-    if report.outcome != Outcome::Unknown && report.keys.len() != sent {
-        return stop(format!(
-            "the remote side reported {} key(s) for {sent} sent; {target} may or may not have changed",
-            report.keys.len()
-        ));
-    }
-    match report.outcome {
-        Outcome::Installed => Ok(Written { added, target }),
-        Outcome::Partial => stop(format!(
-            "only {added} key(s) were written to {target} before the remote side failed"
-        )),
-        Outcome::Unchanged => stop(format!("the key was not written to {target}")),
-        Outcome::Uncertain => stop(format!(
-            "writing to {target} failed and the partial line could not be removed; check the file"
-        )),
-        Outcome::Unknown => stop(format!(
-            "the connection ended without a result; {target} may or may not have changed"
-        )),
-    }
-}
-
-/// The family `--target-os` names, or else the one the reply to
-/// `shell_family::PROBE_COMMAND` shows (D-12). The probe's stderr goes to the
-/// user, as the installation's does. A reply without the line is Unix-like
-/// unless `ssh` exited with status 255, the status of a failed connection or
-/// login; that, an interrupt, or a failure to start `ssh` stops the run before
-/// any write.
-fn detect_family(
-    ssh: &mut dyn Ssh,
-    invocation: &Invocation,
-    env: &Environment,
-    common: &[String],
-) -> Result<ShellFamily, Stop> {
-    if let Some(family) = invocation.target_os {
-        return Ok(family);
-    }
-    let mut args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
-    args.extend(common.iter().cloned());
-    args.push(invocation.destination.clone());
-    args.push(PROBE_COMMAND.to_string());
-    let reply = run_ssh(ssh, &args, b"", false)?;
-    stop_if_interrupted(env, NOTHING_WRITTEN)?;
-    match shell_family::classify(&reply.stdout) {
-        Some(family) => Ok(family),
-        None if reply.status == Some(255) => stop(UNCONNECTED_FAMILY),
-        None => Ok(ShellFamily::UnixLike),
-    }
+/// Ends the options with `--` and adds `destination`, so a destination
+/// starting with `-` is a host name to `ssh`, never an option such as
+/// `-oProxyCommand=…` (D-25).
+fn push_destination(args: &mut Vec<String>, destination: &str) {
+    args.push("--".to_string());
+    args.push(destination.to_string());
 }
 
 /// Runs `ssh -V` and warns when the client is not one the fixtures have tested.
@@ -538,7 +428,7 @@ fn other_candidates(
         "IdentitiesOnly=yes".to_string(),
     ];
     config_args.extend(common.iter().cloned());
-    config_args.push(destination.to_string());
+    push_destination(&mut config_args, destination);
     let config = run_ssh(ssh, &config_args, b"", true)?;
     stop_if_interrupted(env, NOTHING_WRITTEN)?;
     if config.status != Some(0) {
@@ -642,24 +532,23 @@ fn common_args(invocation: &Invocation, env: &Environment) -> Vec<String> {
         args.push(port.clone());
     }
     for option in &invocation.ssh_options {
-        let (flag, value) = match option {
-            SshOption::Option(value) => ("-o", value),
-            SshOption::Config(value) => ("-F", value),
-        };
+        let (flag, value) = flag_and_value(option);
         args.push(flag.to_string());
-        args.push(value.clone());
+        args.push(value.to_string());
     }
     args
 }
 
-fn batch_mode(env: &Environment) -> bool {
-    !env.has_console && !env.askpass_set
+/// The `ssh` flag that passes `option` on, and its value.
+fn flag_and_value(option: &SshOption) -> (&'static str, &str) {
+    match option {
+        SshOption::Option(value) => ("-o", value),
+        SshOption::Config(value) => ("-F", value),
+    }
 }
 
-fn has_report_line(stdout: &[u8]) -> bool {
-    String::from_utf8_lossy(stdout)
-        .lines()
-        .any(|line| line.starts_with("ssh-copy-id:"))
+fn batch_mode(env: &Environment) -> bool {
+    !env.has_console && !env.askpass_set
 }
 
 /// The suggested login command, as upstream's: `-i` when `-i` was given and `-p`, with their values
@@ -679,10 +568,7 @@ fn login_command(invocation: &Invocation, identity: HintIdentity) -> String {
         words.push(port.clone());
     }
     for option in &invocation.ssh_options {
-        let (flag, value) = match option {
-            SshOption::Option(value) => ("-o", value),
-            SshOption::Config(value) => ("-F", value),
-        };
+        let (flag, value) = flag_and_value(option);
         words.push(flag.to_string());
         words.push(sh_quote(value));
     }
@@ -710,7 +596,7 @@ fn probe_args(identity: &str, log: &Path, common: &[String], destination: &str) 
     .map(|s| s.to_string())
     .collect();
     args.extend(common.iter().cloned());
-    args.push(destination.to_string());
+    push_destination(&mut args, destination);
     args.push("exit".to_string());
     args
 }
@@ -806,8 +692,9 @@ mod tests {
     use super::*;
     use crate::cli_args::{Force, KeySelection};
     use crate::remote_script::{TargetPath, install_command};
-    use crate::shell_family::PROBE_COMMAND;
+    use crate::shell_family::{PROBE_COMMAND, ShellFamily};
     use crate::trace::command_line;
+    use crate::windows_script::{windows_install_command, windows_install_input};
     use std::cell::{Cell, RefCell};
     use std::collections::{HashMap, HashSet};
     use std::ffi::OsString;
@@ -1188,6 +1075,7 @@ mod tests {
                 "RequestTTY=no",
                 "-a",
                 "-x",
+                "--",
                 "u@h",
                 &windows_install_command()
             ]
@@ -1244,7 +1132,15 @@ mod tests {
         let (args, stdin, capture_stderr) = run.ssh.call("family");
         assert_eq!(
             args,
-            &["-o", "RequestTTY=no", "-a", "-x", "u@h", PROBE_COMMAND]
+            &[
+                "-o",
+                "RequestTTY=no",
+                "-a",
+                "-x",
+                "--",
+                "u@h",
+                PROBE_COMMAND
+            ]
         );
         assert!(stdin.is_empty());
         assert!(!capture_stderr);
@@ -1599,6 +1495,7 @@ mod tests {
             "User=x",
             "-F",
             "cfg",
+            "--",
             "u@h",
             "exit",
         ]
@@ -1608,6 +1505,38 @@ mod tests {
         assert_eq!(args, &expected);
         assert!(stdin.is_empty());
         assert!(capture_stderr);
+    }
+
+    #[test]
+    fn a72_a_destination_starting_with_a_dash_reaches_ssh_after_double_dash() {
+        let mut invocation = invocation();
+        invocation.destination = "-oProxyCommand=calc".into();
+        let run = execute_with(
+            &invocation,
+            files(),
+            false,
+            false,
+            FakeSsh::new()
+                .probe(255, DENIED)
+                .installs(INSTALLED)
+                .probe(0, ACCEPTED),
+        );
+        assert_eq!(
+            run.ssh.kinds(),
+            ["version", "config", "probe", "family", "install", "probe"]
+        );
+        for (args, _, _) in &run.ssh.calls[1..] {
+            let at = args
+                .iter()
+                .position(|arg| arg == "-oProxyCommand=calc")
+                .expect("destination present");
+            assert_eq!(args[at - 1], "--", "{args:?}");
+            assert_eq!(
+                args.iter().filter(|arg| *arg == "--").count(),
+                1,
+                "{args:?}"
+            );
+        }
     }
 
     #[test]
@@ -1701,6 +1630,7 @@ mod tests {
             "User=x",
             "-F",
             "cfg",
+            "--",
             "u@h",
         ]
         .iter()

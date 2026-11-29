@@ -5,3 +5,5 @@ tests/prototypes/**/*.py text eol=lf
 tests/prototypes/**/Dockerfile text eol=lf
 # The pinned upstream script is compared by SHA-256 and must stay byte-identical.
 tests/upstream/ssh-copy-id text eol=lf
+# Shell scripts run by sh in CI and in the commit-msg hook.
+scripts/*.sh text eol=lf

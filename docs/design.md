@@ -39,9 +39,15 @@ Every decision in this document follows four commitments.
    [open questions](open-questions.md).
 2. Differ from upstream only for a reason on this list: a false success or false
    failure report, damage to data the user did not ask to change, transmission of
-   private material, an operation that a supported platform cannot perform, or
-   a run that never ends without reporting an outcome. The reason is written
-   next to the difference.
+   private material, an operation that a supported platform cannot perform, a
+   run that never ends without reporting an outcome, or a command the user did
+   not ask to run. The reason is written next to the difference. A difference
+   that rests on that last reason, or on any other security gain, also states
+   the threat from its use cases: who supplies the value that sets it off, the
+   user typing it or a script passing a value from elsewhere; whether an
+   attacker has a realistic way to control that value; and what is lost if one
+   does. A threat that needs control of the user's own command line is not a
+   reason.
 3. Give Unix-like and Windows destinations the same observable behavior wherever
    the platform allows: the same options, outcome states, exit statuses, and
    messages. Where the platform forbids parity, the difference is a destination
@@ -962,6 +968,49 @@ indefinitely after writing the key. Apparent intent: upstream relies on the
 default, which allocates no terminal for a command with redirected input. Reason
 to differ: a run that never ends without reporting an outcome. This is
 difference D-15.
+
+### Recorded Difference: The Destination Is Never an Option
+
+Every `ssh` run puts `--` immediately before the destination, so `ssh` reads a
+destination that starts with `-` as a host name, never as an option. Upstream
+passes the destination through `"$@"` without `--`. Given
+`ssh-copy-id -- -oProxyCommand=…`, its probe's `ssh` reads the destination as
+the option `ProxyCommand`, takes the next word, `exit`, as the host, and runs
+the proxy command on the local machine. Apparent intent, inferred because
+upstream states none: its own `getopts` has already stopped at the destination,
+so it expects a host name there. Reason to differ: a command the user did not
+ask to run. The tested clients refuse such a destination after `--` with
+"hostname contains invalid characters" (validation C02). The login hint keeps
+upstream's form, because it is printed, not run. This is difference D-25.
+
+The threat, from who supplies the destination:
+
+- A user typing it is not a threat. A value starting with `-` reaches the
+  destination only after an explicit `--`: without one, this tool's parser
+  takes `-oProxyCommand=…` as its own `-o` and, with no destination left,
+  prints the usage without running `ssh`. Whoever types the `--` can run any
+  command anyway.
+- The exposed caller is a script that writes `ssh-copy-id -- "$host"`, the form
+  that guards against option injection, with `$host` read from an inventory: a
+  cloud API, a configuration database, or a file more people can edit than run
+  the script.
+- An attacker controls the value only through that source, for example a host
+  name machines report about themselves, a name or tag a tenant may set, or the
+  shared file. That needs a specific setup, so the likelihood is low. These
+  paths are reasoned, not observed.
+- When one does, the proxy command runs as the operator, on the machine that
+  holds the private keys being installed, the agent, and access to every host
+  the operator reaches.
+
+The forces are parity with upstream's arguments, which `-x` shows, against that
+loss at a low likelihood; the guard costs one argument. Two alternatives are
+refused:
+
+- Rejecting a destination that starts with `-` in this tool's own parser would
+  add a message of its own and guard only the arguments that parser sees. `--`
+  sits where `ssh`'s options end, in the one function that adds the destination
+  to every run, and leaves the host name rules to the client.
+- Keeping upstream's arguments leaves the local command reachable from data.
 
 The agent is whichever one the SSH client selects through `SSH_AUTH_SOCK` and
 `IdentityAgent`; `ssh-add -L` reads `SSH_AUTH_SOCK` only, so a host-specific
