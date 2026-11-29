@@ -142,6 +142,14 @@ expect_commit pass "Change main
 
 Behavior: changed" "a one-line entry below line 9 of the changelog passes"
 
+new_repo c18; printf '# Changelog\r\n\r\n## [Unreleased]\r\n\r\n## [0.1.0] - 2026-01-01\r\n\r\n- old\r\n' > CHANGELOG.md
+git add CHANGELOG.md; git commit -q -m "Use CRLF"
+changed_src; design_both
+printf '# Changelog\r\n\r\n## [Unreleased]\r\n\r\n\r\n\r\n## [0.1.0] - 2026-01-01\r\n\r\n- old\r\n' > CHANGELOG.md; git add CHANGELOG.md
+expect_commit fail "Change main
+
+Behavior: changed" "blank CRLF lines in a CRLF changelog are no entry" "adds no line under"
+
 echo "range"
 
 new_repo r01

@@ -82,6 +82,7 @@ unreleased_entry_added() {
   [ -n "$range" ] || return 1
   diff_of CHANGELOG.md | awk -v range="$range" '
     BEGIN { split(range, r, " ") }
+    { sub(/\r$/, "") }
     /^@@/ { split($3, n, ","); line = substr(n[1], 2) + 0; next }
     /^\+\+\+/ { next }
     /^\+/ { if (line > r[1] && line < r[2] && $0 !~ /^\+[ \t]*$/) found = 1; line++; next }
