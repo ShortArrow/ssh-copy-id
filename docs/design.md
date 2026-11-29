@@ -1017,6 +1017,24 @@ The agent is whichever one the SSH client selects through `SSH_AUTH_SOCK` and
 `IdentityAgent` can list different keys. This matches upstream and is documented,
 not corrected.
 
+### Recorded Difference: A Key Path Is Read as Given
+
+The installed-key check, its configuration query and the post-installation
+verification pass the private key path to `ssh -i` with each `%` doubled, so
+`ssh` reads the file at the path the user chose. OpenSSH expands `%` tokens
+such as `%d` and `%h` in an identity file path, and `%%` stands for `%`.
+Upstream passes the path unchanged. Given a key under `keys 100%b`, Windows
+OpenSSH 9.5p2 stops with `percent_dollar_expand: failed` before it connects,
+so the check cannot tell whether the key is installed and the key is installed
+anyway, possibly as a duplicate (test `w03` in
+`tests/windows_identity_path.rs`). Apparent intent, inferred because upstream
+states none: `-i` names the file the user chose, not a template. Reason to
+differ: a check that fails for a file name the user may legitimately choose.
+`ssh -G` prints the `-i` value as received, so the configuration query matches
+its `identityfile` lines against the doubled form. A `${` in the path has no
+escape in OpenSSH and is still expanded. The login hint keeps upstream's form,
+because it is printed, not run. This is difference D-26.
+
 ## SFTP Mode
 
 SFTP v3 provides `SSH_FXF_APPEND`. When using an API that supports appending, do
