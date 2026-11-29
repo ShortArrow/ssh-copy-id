@@ -8,6 +8,8 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-29
+
 ### Changed
 
 - On a Windows destination, a `-t` path starting with two separators, each `\`
