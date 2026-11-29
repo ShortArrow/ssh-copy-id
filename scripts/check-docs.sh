@@ -120,7 +120,9 @@ case ${1:-} in
     [ $# -eq 3 ] || { echo "usage: $0 range <base> <head>" >&2; exit 2; }
     message_file=$(mktemp)
     trap 'rm -f "$message_file"' EXIT
-    for commit in $(git rev-list --reverse --no-merges "$2..$3"); do
+    commits=$(git rev-list --reverse --no-merges "$2..$3") ||
+      { echo "check-docs: cannot list the commits in $2..$3" >&2; exit 2; }
+    for commit in $commits; do
       git cat-file -e "$commit^:$self" 2>/dev/null || continue
       changed_paths() { git diff-tree --no-commit-id --name-only -r "$commit"; }
       diff_of() { git diff -U0 "$commit^" "$commit" -- "$1"; }

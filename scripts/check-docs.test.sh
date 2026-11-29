@@ -194,6 +194,9 @@ printf 'more\n' >> docs/compatibility.jp.md; git add docs
 git commit -q -m "Add D-02"
 expect_range fail "$base" "a named difference missing from the Japanese list fails" "names D-02, which has no row in docs/compatibility.jp.md"
 
+new_repo r07
+expect_range fail no-such-commit "a base that names no commit fails" "cannot list the commits in no-such-commit..HEAD"
+
 echo "hook"
 
 # Runs the hook install-hooks.sh installs on message $2 and expects $1.
