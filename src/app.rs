@@ -6,7 +6,8 @@ mod write;
 use crate::cli_args::{Invocation, SshOption};
 use crate::default_key::DirEntryTime;
 use crate::installed_check::{
-    CheckResult, classify, is_certificate, is_tested_client, other_candidates_matching,
+    CheckResult, classify, identity_argument, is_certificate, is_tested_client,
+    other_candidates_matching,
 };
 use crate::key_input::InputError;
 use crate::remote_script::{TargetPath, sh_quote};
@@ -423,7 +424,7 @@ fn other_candidates(
     let mut config_args = vec![
         "-G".to_string(),
         "-i".to_string(),
-        identity.to_string(),
+        identity_argument(identity),
         "-o".to_string(),
         "IdentitiesOnly=yes".to_string(),
     ];
@@ -578,9 +579,10 @@ fn login_command(invocation: &Invocation, identity: HintIdentity) -> String {
 
 fn probe_args(identity: &str, log: &Path, common: &[String], destination: &str) -> Vec<String> {
     let log = log.display().to_string();
+    let identity = identity_argument(identity);
     let mut args: Vec<String> = [
         "-i",
-        identity,
+        &identity,
         "-E",
         &log,
         "-o",
@@ -1924,6 +1926,36 @@ mod tests {
             args.windows(2).any(|w| w[0] == "-i" && w[1] == "C:/k/id"),
             "{args:?}"
         );
+    }
+
+    #[test]
+    fn a73_a_percent_in_the_identity_path_reaches_ssh_doubled() {
+        let mut invocation = invocation();
+        invocation.key = KeySelection::File {
+            public_key: PathBuf::from("C:/k 100%b/id.pub"),
+            private_key: PathBuf::from("C:/k 100%b/id"),
+        };
+        let files = HashMap::from([
+            (
+                PathBuf::from("C:/k 100%b/id.pub"),
+                format!("{KEY}\n").into_bytes(),
+            ),
+            (PathBuf::from("C:/k 100%b/id"), b"private".to_vec()),
+        ]);
+        let mut ssh = FakeSsh::new().probe(0, ACCEPTED);
+        ssh.config = "identityfile C:/k 100%%b/id\n".into();
+        let run = execute_with(&invocation, files, true, false, ssh);
+        assert_eq!(run.status, 0, "{}", run.err);
+        assert_eq!(run.ssh.kinds(), ["version", "config", "probe"]);
+        assert!(run.err.contains("All keys were skipped"), "{}", run.err);
+        for which in ["config", "probe"] {
+            let (args, _, _) = run.ssh.call(which);
+            assert!(
+                args.windows(2)
+                    .any(|w| w[0] == "-i" && w[1] == "C:/k 100%%b/id"),
+                "{args:?}"
+            );
+        }
     }
 
     #[test]

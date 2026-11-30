@@ -8,6 +8,14 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ## [Unreleased]
 
+### Fixed
+
+- A key file whose path holds `%`, such as one under `keys 100%b`, is checked
+  and verified as that file: the path reaches `ssh -i` with each `%` doubled
+  (D-26). Windows OpenSSH stopped on it with `percent_dollar_expand: failed`, so
+  the check could not tell whether the key was installed and installed it
+  anyway.
+
 ## [0.1.3] - 2026-11-29
 
 ### Changed

@@ -40,7 +40,8 @@ pub const TESTED_CLIENTS: [&str; 3] = [
 
 /// Lists the identities other than `selected` that `ssh` could offer, read from `ssh -G` output.
 ///
-/// `selected` is the `-i` argument exactly as passed to `ssh`. `home` expands a
+/// `selected` is the identity path, which `ssh` received as
+/// `identity_argument(selected)` and prints back as received. `home` expands a
 /// leading `~/`. `exists` reports whether a file is present; absent identity and
 /// certificate files are not offered by `ssh` and are not counted. `same_file`
 /// reports whether two paths name the same file; an `identityfile` value that
@@ -59,7 +60,7 @@ pub fn other_candidates_matching(
     same_file: &dyn Fn(&Path, &Path) -> bool,
 ) -> Vec<String> {
     let is_selected = |value: &str| {
-        value == selected
+        value == identity_argument(selected)
             || (is_expandable(value) && same_file(&expand(home, value), Path::new(selected)))
     };
     let is_present = |value: &str| !is_expandable(value) || exists(&expand(home, value));
@@ -92,6 +93,14 @@ pub fn other_candidates_matching(
         others.push(format!("certificate {own_certificate}"));
     }
     others
+}
+
+/// The `-i` argument that makes `ssh` read the identity file at `path` as given.
+///
+/// OpenSSH expands `%` tokens in an identity file path, and `%%` stands for `%`.
+/// A `${` in `path` has no escape and is still expanded.
+pub fn identity_argument(path: &str) -> String {
+    path.replace('%', "%%")
 }
 
 fn is_expandable(value: &str) -> bool {
@@ -989,6 +998,23 @@ identityfile ~/.ssh/agent_key
                 &textually_equal
             ),
             vec!["identity file ~/.ssh/agent_key".to_string()]
+        );
+    }
+
+    #[test]
+    fn c13_the_selected_identity_as_passed_with_percent_doubled_is_not_a_candidate() {
+        let selected = "C:/keys 100%b/sel";
+        let config = format!("identityfile {}\n", identity_argument(selected));
+        assert_eq!(identity_argument(selected), "C:/keys 100%%b/sel");
+        assert!(
+            other_candidates_matching(
+                &config,
+                selected,
+                Path::new("/h"),
+                &exists_none,
+                &textually_equal
+            )
+            .is_empty()
         );
     }
 
