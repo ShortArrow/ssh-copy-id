@@ -6,7 +6,7 @@
 #
 # For each commit:
 # - A change under src/ carries a `Behavior: changed` or `Behavior: unchanged`
-#   trailer; whether behavior changed is the author's declaration.
+#   trailer, not both; whether behavior changed is the author's declaration.
 # - `Behavior: changed` adds a line under `## [Unreleased]` in CHANGELOG.md
 #   and changes at least one document under docs/.
 # - Every D-xx or O-xx the message names has a row in both
@@ -40,7 +40,12 @@ check_change() {
   label=$1
   message=$2
   paths=$(changed_paths)
-  behavior=$(clean_message "$message" | git interpret-trailers --parse | sed -n 's/^Behavior: *//p' | tail -n 1)
+  declared=$(clean_message "$message" | git interpret-trailers --parse | sed -n 's/^Behavior: *//p')
+  behavior=$(printf '%s\n' "$declared" | tail -n 1)
+  if printf '%s\n' "$declared" | grep -q -x changed && printf '%s\n' "$declared" | grep -q -x unchanged; then
+    complain "$label: declares both 'Behavior: changed' and 'Behavior: unchanged'"
+    behavior=changed
+  fi
 
   if printf '%s\n' "$paths" | grep -q '^src/'; then
     case $behavior in
@@ -82,7 +87,8 @@ unreleased_entry_added() {
   [ -n "$range" ] || return 1
   diff_of CHANGELOG.md | awk -v range="$range" '
     BEGIN { split(range, r, " ") }
-    /^@@/ { split($3, n, ","); line = substr(n[1], 2); next }
+    { sub(/\r$/, "") }
+    /^@@/ { split($3, n, ","); line = substr(n[1], 2) + 0; next }
     /^\+\+\+/ { next }
     /^\+/ { if (line > r[1] && line < r[2] && $0 !~ /^\+[ \t]*$/) found = 1; line++; next }
     END { exit found ? 0 : 1 }'
@@ -119,7 +125,9 @@ case ${1:-} in
     [ $# -eq 3 ] || { echo "usage: $0 range <base> <head>" >&2; exit 2; }
     message_file=$(mktemp)
     trap 'rm -f "$message_file"' EXIT
-    for commit in $(git rev-list --reverse --no-merges "$2..$3"); do
+    commits=$(git rev-list --reverse --no-merges "$2..$3") ||
+      { echo "check-docs: cannot list the commits in $2..$3" >&2; exit 2; }
+    for commit in $commits; do
       git cat-file -e "$commit^:$self" 2>/dev/null || continue
       changed_paths() { git diff-tree --no-commit-id --name-only -r "$commit"; }
       diff_of() { git diff -U0 "$commit^" "$commit" -- "$1"; }

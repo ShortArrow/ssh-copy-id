@@ -1,3 +1,6 @@
 # Commits that change a script with no README or docs/ page in the same commit,
 # each with why nothing there needed to follow.
-c4ad8ad4db3db15be7a5c6ba5cbdda2a6e598b0d CONTRIBUTING.md already says the hook stops a commit when the check is present; this makes that hold under dash.
+d20861413cdfe9cbaf19de101cc1369d54178470 CONTRIBUTING.md already asks a behavioral commit for an entry under [Unreleased]; a one-line entry below line 9 now counts as one.
+67767ab9f0ab301e5ea922001092906e1b848b8e CONTRIBUTING.md already asks for an entry, which blank lines are not; this makes that hold for the CRLF changelog on Linux.
+f628650d7d392e7a7806f020d930d9623b537418 CONTRIBUTING.md already says CI checks every commit of a pull request; a base that names no commit now stops the check instead of checking none.
+59ada97b67328e8b1244f58e0eaf1259c70f203a CONTRIBUTING.md already asks a src/ commit for one Behavior trailer; a message with both is now refused.

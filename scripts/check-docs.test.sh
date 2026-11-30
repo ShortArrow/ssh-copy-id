@@ -136,6 +136,26 @@ expect_commit pass "Move main
 Behavior: unchanged
 # Please enter the commit message for your changes." "comment lines of the editor are ignored"
 
+new_repo c17; changed_src; design_both
+printf '# Changelog\n\n1\n2\n3\n4\n5\n\n## [Unreleased]\n\n- new\n\n## [0.1.0] - 2026-01-01\n\n- old\n' > CHANGELOG.md; git add CHANGELOG.md
+expect_commit pass "Change main
+
+Behavior: changed" "a one-line entry below line 9 of the changelog passes"
+
+new_repo c18; printf '# Changelog\r\n\r\n## [Unreleased]\r\n\r\n## [0.1.0] - 2026-01-01\r\n\r\n- old\r\n' > CHANGELOG.md
+git add CHANGELOG.md; git commit -q -m "Use CRLF"
+changed_src; design_both
+printf '# Changelog\r\n\r\n## [Unreleased]\r\n\r\n\r\n\r\n## [0.1.0] - 2026-01-01\r\n\r\n- old\r\n' > CHANGELOG.md; git add CHANGELOG.md
+expect_commit fail "Change main
+
+Behavior: changed" "blank CRLF lines in a CRLF changelog are no entry" "adds no line under"
+
+new_repo c19; changed_src
+expect_commit fail "Change main
+
+Behavior: changed
+Behavior: unchanged" "a message declaring both behaviors fails" "both 'Behavior: changed' and 'Behavior: unchanged'"
+
 echo "range"
 
 new_repo r01
@@ -179,6 +199,9 @@ printf '| D-02 | y |\n' >> docs/compatibility.md
 printf 'more\n' >> docs/compatibility.jp.md; git add docs
 git commit -q -m "Add D-02"
 expect_range fail "$base" "a named difference missing from the Japanese list fails" "names D-02, which has no row in docs/compatibility.jp.md"
+
+new_repo r07
+expect_range fail no-such-commit "a base that names no commit fails" "cannot list the commits in no-such-commit..HEAD"
 
 echo "hook"
 
