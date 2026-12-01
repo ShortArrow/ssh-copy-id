@@ -649,6 +649,40 @@ The default shell was `cmd.exe` for both. With the appended block, the five
 tests in which `fixtureuser` logs in through the profile's `authorized_keys`
 fail, so the two groups run under separate configurations.
 
+## Release Review for 0.1.3, Second Pass: 2026-11-29
+
+The first pass examined daaf9d4, before `--` was put ahead of the destination
+(D-25) and before key selection and the write step moved out of `app.rs`. Three
+refuting reviewers examined 3a90a50 on a Windows 11 host: one on D-25, one on
+the Windows client, and one on the moved code, the documentation check, and the
+release workflow. They found no defect in D-25 or in the moves. Each finding
+below was reproduced again before its fix.
+
+- A key file whose path holds `%`, such as one under `keys 100%b`, stopped
+  `OpenSSH_for_Windows_9.5p2` with `percent_dollar_expand: failed` before it
+  connected. The installed-key check could not tell whether the key was there,
+  and the key was installed anyway. v0.1.2 printed the same warning.
+  `windows_identity_path` w03 runs the binary against a closed local port; it
+  failed before the fix and passes after it, as D-26.
+- `scripts/check-docs.sh` refused a one-line entry under `[Unreleased]` on line
+  9 or below, because awk compared the line numbers as text. On GNU Awk 5.2.1 it
+  counted blank lines added to the CRLF changelog as an entry; Git Bash's awk
+  strips the CR, so that gap shows only on Linux. Range mode exited 0 for a base
+  that names no commit, and a message with both `Behavior:` trailers passed
+  under the last one. Cases c17, c18, c19, and r07 of `check-docs.test.sh`
+  failed before the fixes under GNU Awk 5.2.1.
+
+`trace-args.sh` against L02 showed `--` before the destination in each of the
+five `ssh` runs that take one, `authorized_keys` holding only the key, and the
+key logging in. `cargo publish --locked --dry-run` at 3a90a50 packaged 23 files
+and built them, and the zip the release workflow builds held `ssh-copy-id.exe`,
+`LICENSE`, and `README.md`.
+
+| Tests | Client | Result |
+| --- | --- | --- |
+| `unix_destination` against L02 | `OpenSSH_for_Windows_9.5p2` | 35 passed; i22 cannot run |
+| `unix_destination` against L02 | `OpenSSH_10.0p2` | 36 passed |
+
 ## Stage 1.5 on a Unix-like Destination: 2026-10-11
 
 Host: Windows 11 Pro 26300, rustc 1.97.1, Docker Engine 28.5.1. Destination:
