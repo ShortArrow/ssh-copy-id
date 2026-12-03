@@ -8,7 +8,7 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ## [Unreleased]
 
-## [0.1.3] - 2026-12-01
+## [0.1.3] - 2026-12-04
 
 ### Changed
 
