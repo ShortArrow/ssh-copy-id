@@ -117,7 +117,7 @@ as clean success or undo unrelated data.
 
 ## P1-4: Path Handling and Permission Repair Can Affect Unrelated Data
 
-As found on 2026-09-20. The policies for key files, new directories, relative paths, and links are decided in [the existing parent directory of a custom target](../design.md#recorded-difference-existing-parent-directory-of-a-custom-target).
+As found on 2026-09-20. The policies for key files, new directories, relative paths, and links are decided in [the existing parent directory of a custom target](../design.md#recorded-difference-existing-parent-directory-of-a-custom-target), and targets that are not regular files in [targets that cannot be appended safely](../design.md#recorded-difference-targets-that-cannot-be-appended-safely) (D-16).
 
 Affected sections: Remote Operating Systems; Windows Permissions; SFTP Mode.
 
@@ -273,7 +273,7 @@ than repeatedly selecting a possibly changed agent list during installation.
 
 ## P2-5: Compatibility Needs an Executable Contract
 
-As found on 2026-09-20. The golden tests against the pinned script and their status are in [validation row P01](../validation.md#matrix).
+As found on 2026-09-20. The golden tests against the pinned script and their status are in [validation row P01](../validation.md#matrix); exit statuses in [exit statuses, messages, and special destinations](../design.md#exit-statuses-messages-and-special-destinations) and [installation outcome](../design.md#installation-outcome); the binary's name on Linux is in the [open questions](../open-questions.md).
 
 Affected sections: Compatibility; Initial Validation; Distribution Policy.
 
