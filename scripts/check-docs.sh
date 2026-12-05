@@ -15,7 +15,10 @@
 #   changes together with it.
 # Over the resulting tree, every D-xx and O-xx a living document or src/
 # mentions has a row in both language versions of the differences list, and
-# every U-xx one in both versions of the definitions.
+# every U-xx one in both versions of the definitions. Every relative link in a
+# tracked Markdown file, outside code, names a file or directory in the tree,
+# and its anchor names a heading of the Markdown file it points at, spelled as
+# GitHub spells heading anchors.
 #
 # The range check skips merges and every commit made before this script
 # existed in its parent. It does not judge whether the documents say the
@@ -25,6 +28,8 @@ set -u
 living='src docs/design.md docs/design.jp.md docs/compatibility.md docs/compatibility.jp.md docs/definitions.md docs/definitions.jp.md docs/open-questions.md README.md CONTRIBUTING.md'
 self=scripts/check-docs.sh
 failures=0
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
 
 complain() {
   printf 'check-docs: %s\n' "$1" >&2
@@ -110,6 +115,98 @@ check_references() {
 }
 
 
+# Reads one Markdown file, named file, and prints a tab-separated line for each
+# heading, "H", file and its anchor, and for each relative link outside fenced
+# and inline code, "L", file, line number, target, anchor and the link as
+# written. The target is resolved from the directory of file: the file itself
+# for a bare anchor, and empty for the top. A heading's anchor is spelled as
+# GitHub spells it: lowercased, punctuation dropped, spaces turned into
+# hyphens, and "-1", "-2" appended to repeats. Of non-ASCII punctuation, only
+# the Japanese marks listed are dropped.
+scan_program='
+  function resolve(target,   n, part, i, k, kept, out, dir) {
+    if (target == "") return file
+    if (target ~ /^\//) target = substr(target, 2)
+    else { dir = file; sub(/[^\/]*$/, "", dir); target = dir target }
+    n = split(target, part, "/"); k = 0
+    for (i = 1; i <= n; i++) {
+      if (part[i] == "" || part[i] == ".") continue
+      if (part[i] == "..") { if (k > 0) k--; continue }
+      kept[++k] = part[i]
+    }
+    out = ""
+    for (i = 1; i <= k; i++) out = out (i > 1 ? "/" : "") kept[i]
+    return out
+  }
+  function anchor_of(h,   n, i, jp) {
+    sub(/^#+ +/, "", h); sub(/ +#+ *$/, "", h); sub(/ +$/, "", h)
+    h = tolower(h)
+    gsub(/[!-,.\/:-@[-^`{-~]/, "", h)
+    n = split("・ 、 。 （ ） 「 」 『 』 ： ， ！ ？", jp, " ")
+    for (i = 1; i <= n; i++) gsub(jp[i], "", h)
+    gsub(/ /, "-", h)
+    return seen[h]++ ? h "-" (seen[h] - 1) : h
+  }
+  { sub(/\r$/, "") }
+  /^[ \t]*(```|~~~)/ { fenced = !fenced; next }
+  fenced { next }
+  /^#+ / { printf "H\t%s\t%s\n", file, anchor_of($0) }
+  {
+    line = $0
+    gsub(/``([^`]|`[^`])*``/, "", line)
+    gsub(/`[^`]*`/, "", line)
+    while (match(line, /\]\([^) \t]+\)/)) {
+      link = substr(line, RSTART + 2, RLENGTH - 3)
+      line = substr(line, RSTART + RLENGTH)
+      if (link ~ /^[A-Za-z][A-Za-z0-9+.-]*:/) continue
+      target = link; anchor = ""
+      if (index(link, "#")) {
+        target = substr(link, 1, index(link, "#") - 1)
+        anchor = substr(link, index(link, "#") + 1)
+      }
+      sub(/\/$/, "", target)
+      printf "L\t%s\t%d\t%s\t%s\t%s\n", file, NR, resolve(target), anchor, link
+    }
+  }'
+
+# Reads the tree's paths, then the lines scan_program printed, and prints a
+# problem for each link whose target is not a file or directory of the tree,
+# or whose anchor is not a heading of the Markdown file it points at.
+judge_program='
+  FNR == NR {
+    present[$0] = 1
+    n = split($0, part, "/"); dir = ""
+    for (i = 1; i < n; i++) { dir = dir (i > 1 ? "/" : "") part[i]; present[dir] = 1 }
+    next
+  }
+  $1 == "H" { heading[$2 "\t" $3] = 1; next }
+  $1 == "L" { links[++count] = $0 }
+  END {
+    for (i = 1; i <= count; i++) {
+      split(links[i], f, "\t")
+      if (f[4] != "" && !(f[4] in present))
+        printf "%s:%s links to %s, which is not in the tree\n", f[2], f[3], f[6]
+      else if (f[5] != "" && f[4] ~ /\.md$/ && !((f[4] "\t" f[5]) in heading))
+        printf "%s:%s links to %s, which has no such heading\n", f[2], f[3], f[6]
+    }
+  }'
+
+# Every relative link in a tracked Markdown file names something in the tree,
+# and its anchor a heading there. Reads the tree's files from `tree_paths`.
+check_links() {
+  label=$1
+  tree_paths > "$scratch/paths"
+  grep '\.md$' "$scratch/paths" | while IFS= read -r file; do
+    show "$file" | awk -v file="$file" "$scan_program"
+  done > "$scratch/scan"
+  problems=$(awk -F '\t' "$judge_program" "$scratch/paths" "$scratch/scan")
+  while IFS= read -r problem; do
+    [ -n "$problem" ] && complain "$label: $problem"
+  done <<EOF
+$problems
+EOF
+}
+
 case ${1:-} in
   commit-msg)
     [ $# -eq 2 ] || { echo "usage: $0 commit-msg <message-file>" >&2; exit 2; }
@@ -118,13 +215,14 @@ case ${1:-} in
     show() { git show ":$1" 2>/dev/null; }
     has_file() { git cat-file -e ":$1" 2>/dev/null || git cat-file -e "HEAD:$1" 2>/dev/null; }
     mentioned_ids() { git grep --cached -w -o -h -E '[DOU]-[0-9]{2}' -- $living; }
+    tree_paths() { git ls-files --cached -z | tr '\0' '\n'; }
     check_change "the staged change" "$2"
     check_references "the staged tree"
+    check_links "the staged tree"
     ;;
   range)
     [ $# -eq 3 ] || { echo "usage: $0 range <base> <head>" >&2; exit 2; }
-    message_file=$(mktemp)
-    trap 'rm -f "$message_file"' EXIT
+    message_file=$scratch/message
     commits=$(git rev-list --reverse --no-merges "$2..$3") ||
       { echo "check-docs: cannot list the commits in $2..$3" >&2; exit 2; }
     for commit in $commits; do
@@ -139,7 +237,9 @@ case ${1:-} in
     head=$3
     show() { git show "$head:$1" 2>/dev/null; }
     mentioned_ids() { git grep -w -o -h -E '[DOU]-[0-9]{2}' "$head" -- $living; }
+    tree_paths() { git ls-tree -r -z --name-only "$head" | tr '\0' '\n'; }
     check_references "the tree at $head"
+    check_links "the tree at $head"
     ;;
   *)
     echo "usage: $0 commit-msg <message-file> | range <base> <head>" >&2
