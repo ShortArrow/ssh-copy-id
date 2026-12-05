@@ -253,6 +253,10 @@ guide_case c52 pass "a target in angle brackets with a space passes" "" '[plan](
 guide_case c53 fail "a target in angle brackets is checked" "guide.md:1 links to nope b.md" '[plan](<nope b.md>)'
 guide_case c54 pass "a link in an HTML comment is not checked" "" '<!-- [x](nope.md) -->' '<!--' '[y](nope.md)' '-->'
 guide_case c55 fail "a link after an HTML comment on its line is checked" "guide.md:1 links to nope.md" '<!-- c --> [x](nope.md)'
+guide_case c56 fail "a GitHub blame URL into the records fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blame/main/docs/records/run.md>'
+guide_case c57 fail "a slash written as a character reference fails" "$rec" '[run](docs&#47;records/run.md)'
+guide_case c58 fail "a slash written as a hexadecimal character reference fails" "$rec" '[run](docs&#x2F;records/run.md)'
+guide_case c59 fail "a slash escaped with a backslash fails" "$rec" '[run](docs\/records/run.md)'
 
 echo "range"
 

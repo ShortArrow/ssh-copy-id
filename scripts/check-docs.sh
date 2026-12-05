@@ -161,12 +161,27 @@ scan_program='
     }
     return out s
   }
+  function unescape(s,   out, i, ref, c) {
+    out = ""
+    while ((i = index(s, "\\")) > 0 && i < length(s)) {
+      out = out substr(s, 1, i - 1) substr(s, i + 1, 1); s = substr(s, i + 2)
+    }
+    s = out s; out = ""
+    while (match(s, /&#([0-9]+|[xX][0-9a-fA-F]+);/)) {
+      ref = tolower(substr(s, RSTART + 2, RLENGTH - 3)); c = 0
+      if (ref ~ /^x/) { ref = substr(ref, 2); while (ref != "") { c = c * 16 + index("0123456789abcdef", substr(ref, 1, 1)) - 1; ref = substr(ref, 2) } }
+      else c = ref + 0
+      out = out substr(s, 1, RSTART - 1) (c > 32 && c < 127 ? sprintf("%c", c) : substr(s, RSTART, RLENGTH))
+      s = substr(s, RSTART + RLENGTH)
+    }
+    return out s
+  }
   function emit(link,   target, anchor) {
     if (link == "" || link ~ /^[A-Za-z][A-Za-z0-9+.-]*:/) return
-    target = link; anchor = ""
-    if (index(link, "#")) {
-      target = substr(link, 1, index(link, "#") - 1)
-      anchor = substr(link, index(link, "#") + 1)
+    target = unescape(link); anchor = ""
+    if (index(target, "#")) {
+      anchor = substr(target, index(target, "#") + 1)
+      target = substr(target, 1, index(target, "#") - 1)
     }
     target = decode(target)
     sub(/\/$/, "", target)
@@ -180,7 +195,7 @@ scan_program='
   }
   function emit_repository_urls(line,   low, url, path) {
     low = tolower(line)
-    while (match(low, /https?:\/\/(www\.)?github\.com\/shortarrow\/ssh-copy-id\/(blob|tree|raw)\/[^ \t<>"\047)#?]*/)) {
+    while (match(low, /https?:\/\/(www\.)?github\.com\/shortarrow\/ssh-copy-id\/(blob|blame|tree|raw)\/[^ \t<>"\047)#?]*/)) {
       url = substr(line, RSTART, RLENGTH)
       line = substr(line, RSTART + RLENGTH); low = substr(low, RSTART + RLENGTH)
       path = url
