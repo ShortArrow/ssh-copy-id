@@ -25,6 +25,8 @@ set -u
 living='src docs/design.md docs/design.jp.md docs/compatibility.md docs/compatibility.jp.md docs/definitions.md docs/definitions.jp.md docs/open-questions.md README.md CONTRIBUTING.md'
 self=scripts/check-docs.sh
 failures=0
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
 
 complain() {
   printf 'check-docs: %s\n' "$1" >&2
@@ -123,8 +125,7 @@ case ${1:-} in
     ;;
   range)
     [ $# -eq 3 ] || { echo "usage: $0 range <base> <head>" >&2; exit 2; }
-    message_file=$(mktemp)
-    trap 'rm -f "$message_file"' EXIT
+    message_file=$scratch/message
     commits=$(git rev-list --reverse --no-merges "$2..$3") ||
       { echo "check-docs: cannot list the commits in $2..$3" >&2; exit 2; }
     for commit in $commits; do
