@@ -22,6 +22,8 @@ false success; P2 means a compatibility or operational contract requiring a deci
 
 ## P1-1: A Successful Probe May Use a Different Identity
 
+As found on 2026-09-20. How the check handles a result that is not conclusive is decided in [the identity used for the installed-key check](../design.md#recorded-difference-identity-used-for-the-installed-key-check).
+
 Affected section: Compatibility with the Linux Version.
 
 Counterexample: key A is selected for installation; the host configuration also
@@ -54,6 +56,8 @@ selected key while retaining the fixture's jump credentials and target host-key
 verification. See [results and limits](../design.md#selected-identity-experiment-results).
 
 ## P1-2: Authentication, Session Execution, and Key Presence Are Different States
+
+As found on 2026-09-20. How failures are classified is decided in [connection backend evaluation](../design.md#connection-backend-evaluation).
 
 Affected sections: Compatibility; Execution Flow; SFTP Mode.
 
@@ -106,6 +110,8 @@ failures, and run two installers concurrently. Never report an uncertain update
 as clean success or undo unrelated data.
 
 ## P1-4: Path Handling and Permission Repair Can Affect Unrelated Data
+
+As found on 2026-09-20. The policies for key files, new directories, relative paths, and links are decided in [the existing parent directory of a custom target](../design.md#recorded-difference-existing-parent-directory-of-a-custom-target).
 
 Affected sections: Remote Operating Systems; Windows Permissions; SFTP Mode.
 
@@ -206,6 +212,8 @@ Basis: [sshd login process](https://man.openbsd.org/sshd#LOGIN_PROCESS).
 
 ## P2-3: Public Key Input Needs a Supported Grammar
 
+As found on 2026-09-20. How line endings and the rest of the input are handled is decided in [line endings](../design.md#line-endings) and [public key input](../design.md#public-key-input).
+
 Affected sections: Execution Flow; Initial Validation.
 
 Counterexamples: a multiline file mixes keys and comments; a key has quoted
@@ -250,6 +258,8 @@ refer to different agents and paths. Snapshot the selected public keys once rath
 than repeatedly selecting a possibly changed agent list during installation.
 
 ## P2-5: Compatibility Needs an Executable Contract
+
+As found on 2026-09-20. The golden tests against the pinned script and their status are in [validation row P01](../validation.md#matrix).
 
 Affected sections: Compatibility; Initial Validation; Distribution Policy.
 
