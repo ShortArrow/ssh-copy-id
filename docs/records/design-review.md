@@ -11,7 +11,11 @@ certification. A subsequent Docker experiment is linked under P1-1;
 Recommendations below are proposed decisions unless a subsequent decision is
 explicitly recorded, as in P1-1, P1-2, P1-4, P1-5, P2-1, and P2-2.
 
+The paragraph above describes the review as written on 2026-09-20, before the implementation; P2-3, P2-4, and P2-5 record subsequent decisions as well. The decisions in force are in the [design](../design.md).
+
 ## Assessment
+
+As assessed on 2026-09-20. The stages and what ends each are in the [delivery plan](../design.md#delivery-plan).
 
 The functional scope is clear enough to start prototypes, but authentication
 classification and file mutation contracts need decisions before production
@@ -93,6 +97,8 @@ Basis: [SSH exit status](https://man.openbsd.org/ssh#EXIT_STATUS),
 
 ## P1-3: Interrupted Writes Need an Explicit Partial-Result Contract
 
+As found on 2026-09-20. The outcomes a run reports and that it does not run the installation again are decided in [installation outcome](../design.md#installation-outcome); removing a partial write in [removing a partial write](../design.md#recorded-difference-removing-a-partial-write); concurrent runs in normal mode in [the existing parent directory of a custom target](../design.md#recorded-difference-existing-parent-directory-of-a-custom-target).
+
 Affected sections: Execution Flow; Windows Permissions; SFTP Mode.
 
 Counterexamples: the connection drops halfway through a key; key data is appended
@@ -137,6 +143,8 @@ parent directory. Validate local argument handling and remote shell quoting sepa
 
 ## P1-5: Windows Administrator Keys Have a Shared Authorization Scope
 
+As found on 2026-09-20. How the destination file is chosen, and that a custom `AuthorizedKeysFile` is followed only through `-t`, are decided in [Windows administrator scope](../design.md#windows-administrator-scope).
+
 Affected sections: Project Scope; Remote Operating Systems; Windows Permissions.
 
 The scope says one specified account, but the default Windows administrator
@@ -164,6 +172,8 @@ Basis: [Windows OpenSSH key management](https://learn.microsoft.com/en-us/window
 
 ## P2-1: SSH Configuration Needs a Phase-Specific Precedence Policy
 
+As found on 2026-09-20. The options each phase sets and how the agent is chosen are decided in [agent use and user configuration](../design.md#agent-use-and-user-configuration).
+
 Affected sections: Goals; Compatibility; Windows Permissions.
 
 The original design respected SSH configuration but prohibited automatic agent additions.
@@ -188,6 +198,8 @@ files, alternate agents, and forwarding configured on a jump host and destinatio
 Basis: [SSH configuration](https://man.openbsd.org/ssh_config).
 
 ## P2-2: Dry Run Cannot Promise That a Connection Has No Side Effects
+
+As found on 2026-09-20. What `-n` connects for, `-n -f` included, is decided in [dry-run behavior](../design.md#dry-run-behavior).
 
 Affected sections: Compatibility; Initial Validation.
 
@@ -238,6 +250,8 @@ data, explicit certificates, private key input, and oversized input.
 
 ## P2-4: Interactive Process Handling Is a Backend Feasibility Gate
 
+As found on 2026-09-20. How `ssh` and `ssh-add` are found is decided in [connection backend evaluation](../design.md#connection-backend-evaluation), when the agent is asked for keys in [CLI compatibility targets](../design.md#cli-compatibility-targets), and prompt handling in [authentication interaction](../design.md#authentication-interaction).
+
 Affected sections: Implementation Boundaries; Initial Validation.
 
 Subsequent decision: delegate password and private-key passphrase input to SSH,
@@ -277,6 +291,8 @@ partial outcomes. Verify that Linux packages, Cargo installation, manual pages,
 and completions agree on the chosen binary names or document channel differences.
 
 ## Suggested Order of Decisions
+
+As suggested on 2026-09-20. The order of the remaining work is in the [delivery plan](../design.md#delivery-plan).
 
 1. Prototype identity isolation and authentication classification (P1-1, P1-2).
 2. Prove interactive process handling on Windows (P2-4).
