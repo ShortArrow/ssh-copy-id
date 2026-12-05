@@ -1,6 +1,6 @@
 # Validation Results
 
-Dated records of the checks behind the [validation matrix](../validation.md#matrix), each frozen when written and kept under the [recording policy](../validation.md#recording-policy).
+Dated records of validation runs, each frozen when written.
 
 ## Windows Baseline: 2026-09-20
 
