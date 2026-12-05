@@ -156,6 +156,33 @@ expect_commit fail "Change main
 Behavior: changed
 Behavior: unchanged" "a message declaring both behaviors fails" "both 'Behavior: changed' and 'Behavior: unchanged'"
 
+new_repo c20; printf 'See [the plan](docs/plan.md).\n' > guide.md; git add guide.md
+expect_commit fail "Add a guide" "a link to a file not in the tree fails" "guide.md:1 links to docs/plan.md, which is not in the tree"
+
+new_repo c21; printf '# Design\n\n## Key Input\n' > docs/design.md; cp docs/design.md docs/design.jp.md
+printf 'See [input](docs/design.md#key-output).\n' > guide.md; git add -A
+expect_commit fail "Add a guide" "a link to a heading the file lacks fails" "guide.md:1 links to docs/design.md#key-output, which has no such heading"
+
+new_repo c22
+printf '# Design\n\n## Exit Statuses, Messages, and `-n`\n\n## Notes\n\n## Notes\n\n## 終了コード・メッセージ・特殊な接続先\n' > docs/design.md
+cp docs/design.md docs/design.jp.md
+printf '%s\n' '# Guide' '' '[a](docs/design.md#exit-statuses-messages-and--n) [b](docs/design.md#notes-1)' \
+  '[c](docs/design.md#終了コードメッセージ特殊な接続先) [d](#guide) [e](docs/) [f](./docs/../guide.md)' > guide.md
+git add -A
+expect_commit pass "Add a guide" "links to existing files, directories and headings pass"
+
+new_repo c23
+printf '%s\n' '# Guide' '' '`[a](nope.md)` and' '```' '[b](nope.md)' '```' '[c](https://example.invalid/nope.md) [d](mailto:a@example.invalid)' > guide.md
+git add guide.md
+expect_commit pass "Add a guide" "links in code and links to other sites are not checked"
+
+new_repo c24; printf 'See [the guide](guide.md#nowhere).\r\n' > notes.md; printf '# Guide\r\n' > guide.md; git add -A
+expect_commit fail "Add notes" "an anchor is checked in a CRLF file too" "notes.md:1 links to guide.md#nowhere, which has no such heading"
+
+new_repo c25; printf '# メモ\n' > docs/設計メモ.md
+printf 'See [the memo](docs/設計メモ.md#メモ).\n' > guide.md; git add -A
+expect_commit pass "Add a guide" "a link to a file with a Japanese name passes"
+
 echo "range"
 
 new_repo r01
@@ -202,6 +229,11 @@ expect_range fail "$base" "a named difference missing from the Japanese list fai
 
 new_repo r07
 expect_range fail no-such-commit "a base that names no commit fails" "cannot list the commits in no-such-commit..HEAD"
+
+new_repo r08
+base=$(git rev-parse HEAD)
+printf 'See [the plan](plan.md).\n' > guide.md; git add guide.md; git commit -q -m "Add a guide"
+expect_range fail "$base" "a broken link at the head fails" "guide.md:1 links to plan.md, which is not in the tree"
 
 echo "hook"
 
