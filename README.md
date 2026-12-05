@@ -29,11 +29,15 @@ Documentation structure: [docs/README.md](docs/README.md).
 
 ## Install
 
-With Rust installed:
+With Rust and the Visual C++ build tools installed:
 
 ```powershell
 cargo install ssh-copy-id
 ```
+
+The build tools come with Visual Studio or Build Tools for Visual Studio when
+the "Desktop development with C++" workload is selected. Without them,
+`cargo install` stops with ``linker `link.exe` not found``.
 
 Or download `ssh-copy-id-x86_64-pc-windows-msvc.zip` from the
 [latest release](https://github.com/ShortArrow/ssh-copy-id/releases/latest) and
