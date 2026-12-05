@@ -47,7 +47,7 @@ winget it holds the moniker `ssh-copy-id` and installs a portable
 
 - It connects with `golang.org/x/crypto/ssh` instead of the system `ssh`, with
   `ssh.InsecureIgnoreHostKey()`, so the host key is not checked. This project
-  leaves host keys to `ssh`.
+  leaves host keys to `ssh` ([goals and principles](../design.md#goals-and-principles)).
 - Authentication is by password only, read as one line from standard input
   with echo on. Options are `-i` and `-p`; `-o`, `-F` and `~/.ssh/config` are
   not read.
@@ -57,7 +57,7 @@ winget it holds the moniker `ssh-copy-id` and installs a portable
 - `administrators_authorized_keys` and ACLs: not handled.
 - Installed keys: not checked by login. After appending, `sort -u` rewrites the
   whole file, which reorders existing lines and drops repeated comment and
-  blank lines. This project only appends.
+  blank lines. This project only appends ([execution flow](../design.md#execution-flow)).
 - Keys travel on standard input.
 - The default key is the first of `id_rsa.pub`, `id_ed25519.pub`,
   `id_ecdsa.pub` and `C:\ProgramData\ssh\ssh_host_rsa_key.pub` that exists. The
@@ -103,7 +103,8 @@ A PowerShell module by 埃博拉酱, linking
 - ACLs: when the target is the shared administrator file, the script replaces
   its ACL with full control for SYSTEM and Administrators, inheritance removed,
   owner Administrators, also when the file existed. Other files keep what they
-  inherit. This project keeps an existing file's ACL.
+  inherit. This project keeps an existing file's ACL
+  ([Windows administrator scope](../design.md#windows-administrator-scope)).
 - Installed keys: not checked by login. A key is skipped when its type and
   base64 fields match a line already in the file.
 
