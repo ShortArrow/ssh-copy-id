@@ -1,9 +1,9 @@
 # Adversarial Design Review
 
-Date: 2026-09-20. Scope: [design.md](design.md), before implementation.
+Date: 2026-09-20. Scope: [design.md](../design.md), before implementation.
 A second round on 2026-09-24 is dispositioned [at the end](#second-round-2026-09-24).
 
-Accepted differences are indexed in [Differences from Upstream](compatibility.md).
+Accepted differences are indexed in [Differences from Upstream](../compatibility.md).
 
 The original review was a document and upstream-behavior review, not a security
 certification. A subsequent Docker experiment is linked under P1-1;
@@ -34,7 +34,7 @@ Subsequent decision (2026-09-20): record the project's selected-key check as a
 behavioral difference from upstream, not as an upstream defect or bug fix.
 Upstream author intent is unconfirmed. Authentication with another key will not
 establish that the selected key is installed; implementation and inconclusive-result
-handling remain open. See the corresponding decision in [design.md](design.md#recorded-difference-identity-used-for-the-installed-key-check).
+handling remain open. See the corresponding decision in [design.md](../design.md#recorded-difference-identity-used-for-the-installed-key-check).
 
 Decision needed: define how the probe proves use of the selected identity while
 preserving host, proxy, and trust settings. Do not assume `-F none` is an adequate
@@ -51,7 +51,7 @@ Basis: [IdentityFile and IdentitiesOnly](https://man.openbsd.org/ssh_config#Iden
 Validation update: the pinned script skipped the selected, absent key in both
 direct and single-jump Docker fixtures. A generated configuration isolated the
 selected key while retaining the fixture's jump credentials and target host-key
-verification. See [results and limits](design.md#selected-identity-experiment-results).
+verification. See [results and limits](../design.md#selected-identity-experiment-results).
 
 ## P1-2: Authentication, Session Execution, and Key Presence Are Different States
 
@@ -68,7 +68,7 @@ Subsequent decision (2026-09-20): keep the remote `exit` check in normal mode;
 use successful SFTP session establishment in `-s` mode, without remote commands
 or the upstream SFTP-only error-message shortcut. Record this as a design
 difference, not a bug fix. The selected-identity requirement applies to both.
-See [design.md](design.md#recorded-difference-sftp-installed-key-check).
+See [design.md](../design.md#recorded-difference-sftp-installed-key-check).
 
 The broader authentication-state proposal below has not been adopted as a
 replacement for normal-mode checking. Failure classification remains open.
@@ -118,7 +118,7 @@ directory of a `-t` target in both modes; report insufficient access rather than
 changing its mode or ACL. Record this as a difference from upstream SFTP mode,
 which sets the parent to mode 700, not as a bug fix. This does not settle key-file,
 new-directory, default-path, or link policies. See
-[design.md](design.md#recorded-difference-existing-parent-directory-of-a-custom-target).
+[design.md](../design.md#recorded-difference-existing-parent-directory-of-a-custom-target).
 
 Remaining decisions: define supported path types, relative-path base, remaining
 permission policies, and link handling. Avoid recursive permission changes. A
@@ -142,7 +142,7 @@ destination and shared administrator scope before writing to the shared file,
 and document the exception to account-exclusive authorization. Do not change
 server configuration to separate accounts. Record this as Windows destination
 behavior, not as a Linux compatibility difference. See
-[Windows administrator scope](design.md#windows-administrator-scope).
+[Windows administrator scope](../design.md#windows-administrator-scope).
 
 Remaining decisions: define selection of the effective destination and
 how custom `AuthorizedKeysFile` settings are handled without pretending the OS
@@ -170,7 +170,7 @@ Subsequent decision: do not invoke `ssh-add` to add keys, but respect the user's
 `AddKeysToAgent` setting and allow SSH to perform configured additions. Listing
 keys with `ssh-add -L` remains in scope; service management remains out of scope.
 This preserves upstream behavior and does not add a compatibility difference.
-See [agent use and user configuration](design.md#agent-use-and-user-configuration).
+See [agent use and user configuration](../design.md#agent-use-and-user-configuration).
 
 Remaining decisions: publish a table of inherited, overridden, and rejected settings
 for probing, installation, and SFTP. Preserve needed proxy configuration
@@ -195,7 +195,7 @@ but performs no destination directory/key-file creation, key append, or permissi
 changes. Normal connection effects and user-configured `AddKeysToAgent` behavior
 remain possible. Help describes skipped installation operations, not absence of
 connections or all side effects. This clarifies upstream behavior without adding
-a difference. See [dry-run behavior](design.md#dry-run-behavior).
+a difference. See [dry-run behavior](../design.md#dry-run-behavior).
 
 Remaining question: whether `-n -f` avoids connection entirely. Do not silently disable host
 key verification to make a dry run noninteractive.
@@ -217,7 +217,7 @@ Subsequent decision: reject private key content in installation input before
 transmission, including with `-f`, and normalize incoming CRLF line endings to LF.
 Preserve key options and comments, existing remote contents, and local source
 files. Record these as D-04 and D-05, not bug fixes. See
-[public key input](design.md#public-key-input) and the [difference index](compatibility.md).
+[public key input](../design.md#public-key-input) and the [difference index](../compatibility.md).
 
 Remaining decisions: detection method and supported private key formats,
 accepted public key formats, multiple-key handling, certificate and CA-entry
@@ -237,7 +237,7 @@ and agent confirmation to SSH and the agent. The CLI does not collect or store
 those credentials. Preserve upstream behavior without adding a compatibility
 difference. Validate concurrent public-key stdin and authentication interaction
 with an `ssh.exe` prototype on Windows. See
-[authentication interaction](design.md#authentication-interaction).
+[authentication interaction](../design.md#authentication-interaction).
 
 Prove that public-key stdin and authentication prompts coexist on Windows without
 a remote PTY. Test passwords, encrypted private keys, agent confirmation, terminal
@@ -257,7 +257,7 @@ Subsequent decision: pin a specific upstream commit as the baseline for argument
 parsing, exit codes, and output. Test accepted differences against the project
 design; evaluate distribution-specific patches separately. This is a verification
 policy, not a new behavioral difference. The selected commit is recorded in
-[the pinned reference](design.md#pinned-upstream-reference). A selected-identity
+[the pinned reference](../design.md#pinned-upstream-reference). A selected-identity
 experiment has passed; the full compatibility suite remains unimplemented.
 
 Remaining validation work: cover optional
@@ -284,7 +284,7 @@ already needs the authentication, input, and failure contracts above.
 The second round covered the whole design, the pinned upstream script and
 manual, the Linux experiment, and fixture results W01 to W05. Its proposals were
 decided one at a time on 2026-09-24 and recorded as DL-11 to DL-23 in the
-decision log that [design.md](design.md) carried at the time; the design now
+decision log that [design.md](../design.md) carried at the time; the design now
 states the current decisions without IDs, and the commits that made them name
 the IDs. Dispositions of the first round's items:
 
