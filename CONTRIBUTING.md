@@ -50,11 +50,18 @@ document under `docs/` changed without its translation, a `D-xx`, `O-xx` or
 language versions, a relative link in a Markdown file whose file or heading
 is not in the tree, and a link into `docs/records/` from a document other than
 `docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and the records. A link
-here is an inline link, a reference definition, an HTML `href`, or a URL of
-this repository's files on GitHub; links in fenced, indented and inline code
-are not read. A URL that reaches this repository under another name, such as a
-fork, a `raw.githubusercontent.com` address or a shortened link, is not
-recognized: which names lead here cannot be read from the tree. It does not judge whether the documents are right, or whether
+here is an inline link, a reference definition, also in a block quote or a
+list item, an HTML `href`, or a URL of this repository's files on GitHub. Such
+a URL leads into the records when `docs/records` is a part of its path after
+`blob/`, `tree/` or `raw/`, so a branch named `docs/records` counts as well.
+Fenced and indented code blocks, inline code and HTML comments are not read.
+The check reads lines rather than parsing Markdown, so it reads a link inside
+an HTML block, inside a fence or indented code in a block quote, or inside
+inline code that spans lines as if it were text, cuts a target at its first
+`)`, and leaves percent-encoded bytes outside ASCII encoded. A URL that
+reaches this repository under another name, such as a fork, a
+`raw.githubusercontent.com` address or a shortened link, is not recognized:
+which names lead here cannot be read from the tree. It does not judge whether the documents are right, or whether
 a commit marked `Behavior: unchanged` really is; review does. To run the same
 check on each commit in your clone, install the commit-msg hook once:
 

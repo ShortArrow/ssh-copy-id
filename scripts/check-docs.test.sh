@@ -226,6 +226,34 @@ expect_commit pass "Add a guide" "a link in an indented code block is not checke
 new_repo c37; printf '%s\n' '# Guide' '' '- An item' '' '    with [x](nope.md) in its second paragraph' > guide.md; git add guide.md
 expect_commit fail "Add a guide" "a link in an indented list paragraph is still checked" "guide.md:5 links to nope.md, which is not in the tree"
 
+# A guide made of the lines after $4, beside a record and a file with a space
+# in its name; expects $2, and on failure the text $3.
+guide_case() { # <case> <pass|fail> <label> <text the failure must print> <line>...
+  new_repo "$1"; want=$2; label=$3; text=$4; shift 4
+  mkdir -p docs/records; printf '# Run\n' > docs/records/run.md; printf '# Plan\n' > 'plan b.md'
+  printf '%s\n' "$@" > guide.md; git add -A
+  expect_commit "$want" "Add a guide" "$label" "$text"
+}
+rec='a record; only'
+guide_case c38 fail "an inline link whose target is on the next line fails" "guide.md:2 links to" 'See [run](' 'docs/records/run.md).'
+guide_case c39 fail "an inline link with spaces around its target fails" "$rec" '[run]( docs/records/run.md )'
+guide_case c40 fail "a reference definition whose target is on the next line fails" "guide.md:2 links to" '[run]:' '  docs/records/run.md'
+guide_case c41 fail "a reference definition in a block quote fails" "$rec" '> [run]: docs/records/run.md'
+guide_case c42 fail "a reference definition in a list item fails" "$rec" '- [run]: docs/records/run.md'
+guide_case c43 fail "an unquoted href into the records fails" "$rec" '<a href=docs/records/run.md>run</a>'
+guide_case c44 fail "a GitHub URL with an encoded letter fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blob/main/docs/%72ecords/run.md>'
+guide_case c45 fail "a GitHub URL with a dot segment fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blob/main/./docs/records/run.md>'
+guide_case c46 fail "a GitHub URL on a branch whose name holds a slash fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blob/docs/records-links/docs/records/run.md>'
+guide_case c47 fail "a relative link with an encoded letter fails" "$rec" '[run](docs/%72ecords/run.md)'
+guide_case c48 fail "a line of backticks with a backtick after it opens no fence" "$rec" '```not`a fence' '[run](docs/records/run.md)'
+guide_case c49 pass "tildes do not close a fence of backticks" "" '```' '~~~' '[x](nope.md)' '```'
+guide_case c50 pass "three backticks do not close a fence of four" "" '````' '```' '[x](nope.md)' '````'
+guide_case c51 fail "a link between escaped backticks is read" "$rec" 'A \`[run](docs/records/run.md)\` here'
+guide_case c52 pass "a target in angle brackets with a space passes" "" '[plan](<plan b.md>)'
+guide_case c53 fail "a target in angle brackets is checked" "guide.md:1 links to nope b.md" '[plan](<nope b.md>)'
+guide_case c54 pass "a link in an HTML comment is not checked" "" '<!-- [x](nope.md) -->' '<!--' '[y](nope.md)' '-->'
+guide_case c55 fail "a link after an HTML comment on its line is checked" "guide.md:1 links to nope.md" '<!-- c --> [x](nope.md)'
+
 echo "range"
 
 new_repo r01

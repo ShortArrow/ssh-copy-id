@@ -151,61 +151,108 @@ scan_program='
     gsub(/ /, "-", h)
     return seen[h]++ ? h "-" (seen[h] - 1) : h
   }
+  function decode(s,   out, i, h, c) {
+    out = ""
+    while ((i = index(s, "%")) > 0) {
+      h = tolower(substr(s, i + 1, 2))
+      c = (index("0123456789abcdef", substr(h, 1, 1)) - 1) * 16 + index("0123456789abcdef", substr(h, 2, 1)) - 1
+      if (h ~ /^[2-7][0-9a-f]$/) { out = out substr(s, 1, i - 1) sprintf("%c", c); s = substr(s, i + 3) }
+      else { out = out substr(s, 1, i); s = substr(s, i + 1) }
+    }
+    return out s
+  }
   function emit(link,   target, anchor) {
-    if (link ~ /^[A-Za-z][A-Za-z0-9+.-]*:/) return
+    if (link == "" || link ~ /^[A-Za-z][A-Za-z0-9+.-]*:/) return
     target = link; anchor = ""
     if (index(link, "#")) {
       target = substr(link, 1, index(link, "#") - 1)
       anchor = substr(link, index(link, "#") + 1)
     }
+    target = decode(target)
     sub(/\/$/, "", target)
     printf "L\t%s\t%d\t%s\t%s\t%s\n", file, NR, resolve(target), anchor, link
   }
+  function target_of(rest) {
+    sub(/^[ \t]*/, "", rest)
+    if (rest ~ /^</) return index(rest, ">") ? substr(rest, 2, index(rest, ">") - 2) : ""
+    match(rest, /^[^ \t)]*/)
+    return substr(rest, 1, RLENGTH)
+  }
   function emit_repository_urls(line,   low, url, path) {
     low = tolower(line)
-    while (match(low, /https?:\/\/(www\.)?github\.com\/shortarrow\/ssh-copy-id\/(blob|tree|raw)\/[^\/ \t<>"\047)]+\/?[^ \t<>"\047)#?]*/)) {
+    while (match(low, /https?:\/\/(www\.)?github\.com\/shortarrow\/ssh-copy-id\/(blob|tree|raw)\/[^ \t<>"\047)#?]*/)) {
       url = substr(line, RSTART, RLENGTH)
       line = substr(line, RSTART + RLENGTH); low = substr(low, RSTART + RLENGTH)
       path = url
-      sub(/^[^:]*:\/\/[^\/]*\/[^\/]*\/[^\/]*\/[^\/]*\/[^\/]*\/?/, "", path)
-      sub(/\/$/, "", path)
-      printf "U\t%s\t%d\t%s\t\t%s\n", file, NR, path, url
+      sub(/^[^:]*:\/\/[^\/]*\/[^\/]*\/[^\/]*\/[^\/]*\//, "", path)
+      printf "U\t%s\t%d\t%s\t\t%s\n", file, NR, resolve("/" decode(path)), url
     }
   }
-  function html_targets(line,   quoted) {
-    while (match(line, /[Hh][Rr][Ee][Ff][ \t]*=[ \t]*("[^"]*"|\047[^\047]*\047)/)) {
-      quoted = substr(line, RSTART, RLENGTH)
+  function html_targets(line,   value) {
+    while (match(line, /[Hh][Rr][Ee][Ff][ \t]*=[ \t]*("[^"]*"|\047[^\047]*\047|[^ \t>"\047]+)/)) {
+      value = substr(line, RSTART, RLENGTH)
       line = substr(line, RSTART + RLENGTH)
-      sub(/^[^=]*=[ \t]*./, "", quoted); sub(/.$/, "", quoted)
-      emit(quoted)
+      sub(/^[^=]*=[ \t]*/, "", value)
+      if (value ~ /^["\047]/) value = substr(value, 2, length(value) - 2)
+      emit(value)
     }
+  }
+  function without_comments(line,   out, i) {
+    out = ""
+    while (1) {
+      if (in_comment) {
+        if (!(i = index(line, "-->"))) return out
+        line = substr(line, i + 3); in_comment = 0
+      }
+      if (!(i = index(line, "<!--"))) return out line
+      out = out substr(line, 1, i - 1); line = substr(line, i + 4); in_comment = 1
+    }
+  }
+  function fence_run(s,   run) {
+    if (!match(s, /^[ \t]*(````*|~~~~*)/)) return ""
+    run = substr(s, RSTART, RLENGTH); sub(/^[ \t]*/, "", run)
+    fence_rest = substr(s, RSTART + RLENGTH)
+    return run
   }
   NR == 1 { after_blank = 1 }
   { sub(/\r$/, "") }
-  /^[ \t]*$/ { after_blank = 1; next }
-  !fenced && /^(    |\t)/ && (in_code || (after_blank && !in_list)) { in_code = 1; after_blank = 0; next }
+  /^[ \t]*$/ { after_blank = 1; pending_inline = pending_definition = 0; next }
+  fenced {
+    run = fence_run($0)
+    if (substr(run, 1, 1) == fence_char && length(run) >= fence_length && fence_rest ~ /^[ \t]*$/) fenced = 0
+    next
+  }
+  in_comment && !index($0, "-->") { next }
+  /^(    |\t)/ && (in_code || (after_blank && !in_list)) { in_code = 1; after_blank = 0; next }
   { in_code = 0 }
-  !fenced && /^ ? ? ?([-*+]|[0-9]+[.)])[ \t]/ { in_list = 1 }
-  !fenced && after_blank && /^ ? ? ?[^ \t]/ && !/^ ? ? ?([-*+]|[0-9]+[.)])[ \t]/ { in_list = 0 }
-  { after_blank = 0 }
-  /^[ \t]*(```|~~~)/ { fenced = !fenced; next }
-  fenced { next }
+  /^ ? ? ?([-*+]|[0-9]+[.)])[ \t]/ { in_list = 1 }
+  after_blank && /^ ? ? ?[^ \t]/ && !/^ ? ? ?([-*+]|[0-9]+[.)])[ \t]/ { in_list = 0 }
+  { after_blank = 0; run = fence_run($0) }
+  run != "" && !(run ~ /^`/ && index(fence_rest, "`")) {
+    fenced = 1; fence_char = substr(run, 1, 1); fence_length = length(run); next
+  }
   /^#+ / { printf "H\t%s\t%s\n", file, anchor_of($0) }
   {
     line = $0
+    while ((i = index(line, "\\`")) > 0) line = substr(line, 1, i - 1) substr(line, i + 2)
     gsub(/``([^`]|`[^`])*``/, "", line)
     gsub(/`[^`]*`/, "", line)
+    line = without_comments(line)
+    if (pending_inline || pending_definition) emit(target_of(line))
+    pending_inline = pending_definition = 0
     emit_repository_urls(line)
     html_targets(line)
-    if (match(line, /^ ? ? ?\[[^]^][^]]*\]:[ \t]*/)) {
-      definition = substr(line, RSTART + RLENGTH)
-      sub(/^</, "", definition); sub(/[> \t].*$/, "", definition)
-      if (definition != "") emit(definition)
+    definition = line
+    sub(/^([ \t]*(>|[-*+][ \t]|[0-9]+[.)][ \t]))*[ \t]*/, "", definition)
+    if (match(definition, /^\[[^]^][^]]*\]:/)) {
+      definition = substr(definition, RSTART + RLENGTH)
+      if (definition ~ /^[ \t]*$/) pending_definition = 1
+      else emit(target_of(definition))
     }
-    while (match(line, /\]\([^) \t]+[) \t]/)) {
-      link = substr(line, RSTART + 2, RLENGTH - 3)
-      line = substr(line, RSTART + RLENGTH)
-      emit(link)
+    while (match(line, /\]\(/)) {
+      line = substr(line, RSTART + 2)
+      if (line ~ /^[ \t]*$/) pending_inline = 1
+      else emit(target_of(line))
     }
   }'
 
@@ -230,7 +277,7 @@ judge_program='
         printf "%s:%s links to %s, which is not in the tree\n", f[2], f[3], f[6]
       else if (f[5] != "" && f[4] ~ /\.md$/ && !((f[4] "\t" f[5]) in heading))
         printf "%s:%s links to %s, which has no such heading\n", f[2], f[3], f[6]
-      if (f[4] ~ /^docs\/records(\/|$)/ && f[2] !~ /^docs\/records\// &&
+      if ((f[1] == "U" ? f[4] ~ /(^|\/)docs\/records(\/|$)/ : f[4] ~ /^docs\/records(\/|$)/) && f[2] !~ /^docs\/records\// &&
           f[2] != "docs/README.md" && f[2] != "docs/validation.md" && f[2] != "CHANGELOG.md")
         printf "%s:%s links to %s, a record; only docs/README.md, docs/validation.md and CHANGELOG.md link into docs/records/\n", f[2], f[3], f[6]
     }
