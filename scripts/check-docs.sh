@@ -18,7 +18,8 @@
 # every U-xx one in both versions of the definitions. Every relative link in a
 # tracked Markdown file, outside code, names a file or directory in the tree,
 # and its anchor names a heading of the Markdown file it points at, spelled as
-# GitHub spells heading anchors.
+# GitHub spells heading anchors. Only the documents index, the validation
+# matrix, the changelog and the records themselves link into docs/records/.
 #
 # The range check skips merges and every commit made before this script
 # existed in its parent. It does not judge whether the documents say the
@@ -171,7 +172,8 @@ scan_program='
 
 # Reads the tree's paths, then the lines scan_program printed, and prints a
 # problem for each link whose target is not a file or directory of the tree,
-# or whose anchor is not a heading of the Markdown file it points at.
+# whose anchor is not a heading of the Markdown file it points at, or that
+# leads into docs/records/ from a document that may not.
 judge_program='
   FNR == NR {
     present[$0] = 1
@@ -188,6 +190,9 @@ judge_program='
         printf "%s:%s links to %s, which is not in the tree\n", f[2], f[3], f[6]
       else if (f[5] != "" && f[4] ~ /\.md$/ && !((f[4] "\t" f[5]) in heading))
         printf "%s:%s links to %s, which has no such heading\n", f[2], f[3], f[6]
+      if (f[4] ~ /^docs\/records\// && f[2] !~ /^docs\/records\// &&
+          f[2] != "docs/README.md" && f[2] != "docs/validation.md" && f[2] != "CHANGELOG.md")
+        printf "%s:%s links to %s, a record; only docs/README.md and docs/validation.md lead into docs/records/\n", f[2], f[3], f[6]
     }
   }'
 

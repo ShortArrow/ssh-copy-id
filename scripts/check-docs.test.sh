@@ -183,6 +183,22 @@ new_repo c25; printf '# メモ\n' > docs/設計メモ.md
 printf 'See [the memo](docs/設計メモ.md#メモ).\n' > guide.md; git add -A
 expect_commit pass "Add a guide" "a link to a file with a Japanese name passes"
 
+new_repo c26; mkdir -p docs/records; printf '# Run
+' > docs/records/run.md
+printf 'See [the run](docs/records/run.md).
+' > guide.md; git add -A
+expect_commit fail "Add a guide" "a living document linking into the records fails" "guide.md:1 links to docs/records/run.md, a record; only docs/README.md and docs/validation.md lead into docs/records/"
+
+new_repo c27; mkdir -p docs/records; printf '# Run
+' > docs/records/run.md
+printf 'See [the run](records/run.md#run).
+' | tee docs/README.md >> docs/validation.md
+printf 'See [the run](docs/records/run.md).
+' >> CHANGELOG.md
+printf 'See [the run](run.md).
+' > docs/records/other.md; git add -A
+expect_commit pass "Add records" "the index, the matrix, the changelog and other records may link into the records"
+
 echo "range"
 
 new_repo r01
@@ -234,6 +250,12 @@ new_repo r08
 base=$(git rev-parse HEAD)
 printf 'See [the plan](plan.md).\n' > guide.md; git add guide.md; git commit -q -m "Add a guide"
 expect_range fail "$base" "a broken link at the head fails" "guide.md:1 links to plan.md, which is not in the tree"
+
+new_repo r09; base=$(git rev-parse HEAD); mkdir -p docs/records; printf '# Run
+' > docs/records/run.md
+printf 'See [the run](docs/records/run.md).
+' > guide.md; git add -A; git commit -q -m "Add a guide"
+expect_range fail "$base" "a living document linking into the records at the head fails" "guide.md:1 links to docs/records/run.md, a record"
 
 echo "hook"
 

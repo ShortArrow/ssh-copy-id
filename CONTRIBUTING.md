@@ -47,8 +47,9 @@ a pull request. It refuses a commit that breaks the rules in
 [Branches and pull requests](#branches-and-pull-requests). It also refuses a
 document under `docs/` changed without its translation, a `D-xx`, `O-xx` or
 `U-xx` that `src/` or a living document mentions but no row defines in both
-language versions, and a relative link in a Markdown file whose file or heading
-is not in the tree. It does not judge whether the documents are right, or whether
+language versions, a relative link in a Markdown file whose file or heading
+is not in the tree, and a link into `docs/records/` from a document other than
+`docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and the records. It does not judge whether the documents are right, or whether
 a commit marked `Behavior: unchanged` really is; review does. To run the same
 check on each commit in your clone, install the commit-msg hook once:
 
@@ -79,7 +80,7 @@ The roles of the documents under `docs/` are listed in
 - Distinguish accepted designs from implemented and verified behavior. Record verification narratives as the [recording policy](docs/validation.md#recording-policy) says; the design document names the validation matrix rows it depends on.
 - The design and the differences list are living documents: when a decision changes, edit the section so it states the current design. Do not add decision dates, "superseded" notes, or former behavior; the history is in git.
 - What is not decided goes in [open-questions.md](docs/open-questions.md), not in the design. When an item is decided, remove it there and state the result in the design.
-- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. The validation matrix states current status and may be linked.
+- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. The documents index and the validation matrix lead into the records.
 - When moving or renaming a document or a heading, update the links to it; the documentation check refuses a relative link whose file or heading is gone.
 
 ## Changelog
