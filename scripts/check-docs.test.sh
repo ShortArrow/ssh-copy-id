@@ -187,7 +187,7 @@ new_repo c26; mkdir -p docs/records; printf '# Run
 ' > docs/records/run.md
 printf 'See [the run](docs/records/run.md).
 ' > guide.md; git add -A
-expect_commit fail "Add a guide" "a living document linking into the records fails" "guide.md:1 links to docs/records/run.md, a record; only docs/README.md and docs/validation.md lead into docs/records/"
+expect_commit fail "Add a guide" "a living document linking into the records fails" "guide.md:1 links to docs/records/run.md, a record; only docs/README.md, docs/validation.md and CHANGELOG.md link into docs/records/"
 
 new_repo c27; mkdir -p docs/records; printf '# Run
 ' > docs/records/run.md
@@ -198,6 +198,33 @@ printf 'See [the run](docs/records/run.md).
 printf 'See [the run](run.md).
 ' > docs/records/other.md; git add -A
 expect_commit pass "Add records" "the index, the matrix, the changelog and other records may link into the records"
+
+# A guide whose line $2 links into the records written as $1; expects $3.
+records_link() { # <label> <line> <pass|fail>
+  new_repo "$4"; mkdir -p docs/records; printf '# Run\n' > docs/records/run.md
+  printf '%s\n' "$2" > guide.md; git add -A
+  if [ "$3" = fail ]; then
+    expect_commit fail "Add a guide" "$1" "guide.md:1 links to"
+  else
+    expect_commit pass "Add a guide" "$1"
+  fi
+}
+records_link "a reference definition into the records fails" '[run]: docs/records/run.md' fail c28
+records_link "an HTML link into the records fails" '<a href="docs/records/run.md">run</a>' fail c29
+records_link "an autolink to the records on GitHub fails" '<https://github.com/ShortArrow/ssh-copy-id/blob/main/docs/records/run.md>' fail c30
+records_link "an inline link to the records on GitHub fails" '[run](https://github.com/ShortArrow/ssh-copy-id/tree/main/docs/records)' fail c31
+records_link "a link to the records directory with a slash fails" '[runs](docs/records/)' fail c32
+records_link "a link to the records directory fails" '[runs](docs/records)' fail c33
+records_link "a link into the records with a title fails" '[run](docs/records/run.md "the run")' fail c34
+
+new_repo c35; printf 'See [the plan](plan.md "a plan").\n' > guide.md; git add guide.md
+expect_commit fail "Add a guide" "a link with a title to a file not in the tree fails" "guide.md:1 links to plan.md, which is not in the tree"
+
+new_repo c36; printf '%s\n' '# Guide' '' 'Write it so:' '' '    [x](nope.md)' '' 'Done.' > guide.md; git add guide.md
+expect_commit pass "Add a guide" "a link in an indented code block is not checked"
+
+new_repo c37; printf '%s\n' '# Guide' '' '- An item' '' '    with [x](nope.md) in its second paragraph' > guide.md; git add guide.md
+expect_commit fail "Add a guide" "a link in an indented list paragraph is still checked" "guide.md:5 links to nope.md, which is not in the tree"
 
 echo "range"
 

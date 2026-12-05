@@ -117,10 +117,13 @@ check_references() {
 
 
 # Reads one Markdown file, named file, and prints a tab-separated line for each
-# heading, "H", file and its anchor, and for each relative link outside fenced
-# and inline code, "L", file, line number, target, anchor and the link as
-# written. The target is resolved from the directory of file: the file itself
-# for a bare anchor, and empty for the top. A heading's anchor is spelled as
+# heading, "H", file and its anchor, and for each relative link outside fenced,
+# indented and inline code, "L", file, line number, target, anchor and the link
+# as written. A relative link is the target of an inline link, title aside, of
+# a reference definition, or of an HTML href. The target is resolved from the
+# directory of file: the file itself for a bare anchor, and empty for the top.
+# A URL of a file or directory of this repository on GitHub, at any ref, prints
+# "U", file, line number, its path in the tree, an empty anchor and the URL. A heading's anchor is spelled as
 # GitHub spells it: lowercased, punctuation dropped, spaces turned into
 # hyphens, and "-1", "-2" appended to repeats. Of non-ASCII punctuation, only
 # the Japanese marks listed are dropped.
@@ -148,7 +151,43 @@ scan_program='
     gsub(/ /, "-", h)
     return seen[h]++ ? h "-" (seen[h] - 1) : h
   }
+  function emit(link,   target, anchor) {
+    if (link ~ /^[A-Za-z][A-Za-z0-9+.-]*:/) return
+    target = link; anchor = ""
+    if (index(link, "#")) {
+      target = substr(link, 1, index(link, "#") - 1)
+      anchor = substr(link, index(link, "#") + 1)
+    }
+    sub(/\/$/, "", target)
+    printf "L\t%s\t%d\t%s\t%s\t%s\n", file, NR, resolve(target), anchor, link
+  }
+  function emit_repository_urls(line,   low, url, path) {
+    low = tolower(line)
+    while (match(low, /https?:\/\/(www\.)?github\.com\/shortarrow\/ssh-copy-id\/(blob|tree|raw)\/[^\/ \t<>"\047)]+\/?[^ \t<>"\047)#?]*/)) {
+      url = substr(line, RSTART, RLENGTH)
+      line = substr(line, RSTART + RLENGTH); low = substr(low, RSTART + RLENGTH)
+      path = url
+      sub(/^[^:]*:\/\/[^\/]*\/[^\/]*\/[^\/]*\/[^\/]*\/[^\/]*\/?/, "", path)
+      sub(/\/$/, "", path)
+      printf "U\t%s\t%d\t%s\t\t%s\n", file, NR, path, url
+    }
+  }
+  function html_targets(line,   quoted) {
+    while (match(line, /[Hh][Rr][Ee][Ff][ \t]*=[ \t]*("[^"]*"|\047[^\047]*\047)/)) {
+      quoted = substr(line, RSTART, RLENGTH)
+      line = substr(line, RSTART + RLENGTH)
+      sub(/^[^=]*=[ \t]*./, "", quoted); sub(/.$/, "", quoted)
+      emit(quoted)
+    }
+  }
+  NR == 1 { after_blank = 1 }
   { sub(/\r$/, "") }
+  /^[ \t]*$/ { after_blank = 1; next }
+  !fenced && /^(    |\t)/ && (in_code || (after_blank && !in_list)) { in_code = 1; after_blank = 0; next }
+  { in_code = 0 }
+  !fenced && /^ ? ? ?([-*+]|[0-9]+[.)])[ \t]/ { in_list = 1 }
+  !fenced && after_blank && /^ ? ? ?[^ \t]/ && !/^ ? ? ?([-*+]|[0-9]+[.)])[ \t]/ { in_list = 0 }
+  { after_blank = 0 }
   /^[ \t]*(```|~~~)/ { fenced = !fenced; next }
   fenced { next }
   /^#+ / { printf "H\t%s\t%s\n", file, anchor_of($0) }
@@ -156,17 +195,17 @@ scan_program='
     line = $0
     gsub(/``([^`]|`[^`])*``/, "", line)
     gsub(/`[^`]*`/, "", line)
-    while (match(line, /\]\([^) \t]+\)/)) {
+    emit_repository_urls(line)
+    html_targets(line)
+    if (match(line, /^ ? ? ?\[[^]^][^]]*\]:[ \t]*/)) {
+      definition = substr(line, RSTART + RLENGTH)
+      sub(/^</, "", definition); sub(/[> \t].*$/, "", definition)
+      if (definition != "") emit(definition)
+    }
+    while (match(line, /\]\([^) \t]+[) \t]/)) {
       link = substr(line, RSTART + 2, RLENGTH - 3)
       line = substr(line, RSTART + RLENGTH)
-      if (link ~ /^[A-Za-z][A-Za-z0-9+.-]*:/) continue
-      target = link; anchor = ""
-      if (index(link, "#")) {
-        target = substr(link, 1, index(link, "#") - 1)
-        anchor = substr(link, index(link, "#") + 1)
-      }
-      sub(/\/$/, "", target)
-      printf "L\t%s\t%d\t%s\t%s\t%s\n", file, NR, resolve(target), anchor, link
+      emit(link)
     }
   }'
 
@@ -182,17 +221,18 @@ judge_program='
     next
   }
   $1 == "H" { heading[$2 "\t" $3] = 1; next }
-  $1 == "L" { links[++count] = $0 }
+  $1 == "L" || $1 == "U" { links[++count] = $0 }
   END {
     for (i = 1; i <= count; i++) {
       split(links[i], f, "\t")
-      if (f[4] != "" && !(f[4] in present))
+      if (f[1] == "U") ;
+      else if (f[4] != "" && !(f[4] in present))
         printf "%s:%s links to %s, which is not in the tree\n", f[2], f[3], f[6]
       else if (f[5] != "" && f[4] ~ /\.md$/ && !((f[4] "\t" f[5]) in heading))
         printf "%s:%s links to %s, which has no such heading\n", f[2], f[3], f[6]
-      if (f[4] ~ /^docs\/records\// && f[2] !~ /^docs\/records\// &&
+      if (f[4] ~ /^docs\/records(\/|$)/ && f[2] !~ /^docs\/records\// &&
           f[2] != "docs/README.md" && f[2] != "docs/validation.md" && f[2] != "CHANGELOG.md")
-        printf "%s:%s links to %s, a record; only docs/README.md and docs/validation.md lead into docs/records/\n", f[2], f[3], f[6]
+        printf "%s:%s links to %s, a record; only docs/README.md, docs/validation.md and CHANGELOG.md link into docs/records/\n", f[2], f[3], f[6]
     }
   }'
 
