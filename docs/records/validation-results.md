@@ -30,6 +30,8 @@ deletion, and removed-key rejection. The administrator smoke test also passed.
 
 ### Profile Preparation Finding
 
+As found on 2026-09-20. Whether an account without a profile is a supported destination is in the [open questions](../open-questions.md).
+
 The account initially existed without a Windows user profile. Creating
 `C:\Users\fixtureuser\.ssh\authorized_keys` with the intended owner and ACL was
 insufficient in this fixture: OpenSSH rejected the key. After profile

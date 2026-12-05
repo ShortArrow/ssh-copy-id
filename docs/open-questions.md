@@ -16,3 +16,4 @@ result is stated in the [design](design.md).
 | When to add the planned optimization that isolates the selected key, turning Inconclusive checks into conclusive ones | Selected-identity check (D-01) |
 | Which of a separate private repository or a runner created per dispatched run hosts the Windows fixture in CI, and whether a prepared guest disk may be distributed to hosted runners | Windows fixture in CI; the evaluation image's redistribution terms |
 | How the post-installation verification should report a selected key whose private key needs a passphrase and no agent holds: it now says the server still rejects the key and points at the file permissions | Post-installation verification (D-06) |
+| Whether a Windows account that has never signed in, and so has no profile, is a supported destination: sshd rejected a key written to the profile path before the profile was created, and accepted it after | Windows destinations |
