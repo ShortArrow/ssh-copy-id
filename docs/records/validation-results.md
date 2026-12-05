@@ -44,6 +44,39 @@ product design difference. Test first-login behavior separately if it becomes a
 supported product scenario. Windows OpenSSH documents relative key paths against
 the [user's profile directory](https://github.com/PowerShell/Win32-OpenSSH/wiki/sshd_config).
 
+## Linux Selected-Identity Experiment: 2026-09-20
+
+The [Docker experiment](../../tests/prototypes/identity-isolation/README.md) (L01)
+ran the pinned upstream script, SHA-256
+`a331afd275d386fd1a699e42fa1514699cf86c744ef62df3e5240d89e1443650`, with Ubuntu
+24.04 and OpenSSH `9.6p1 Ubuntu-3ubuntu13.19`, and passed 14 checks. It tests the
+fixed script with Ubuntu's SSH binaries, not a build of the OpenSSH source tree
+at the reference commit.
+
+| Scenario | Observed result, both direct and through one jump host |
+| --- | --- |
+| Only A is authorized, B is selected, client config contains A | Upstream exits 0, reports all keys skipped, and leaves B uninstalled |
+| Generated configuration contains only B; B is absent | Probe is rejected with exit 255 and `Permission denied` |
+| B is added to the target's authorized keys | The same isolated probe succeeds |
+| Target host key is removed from the known-hosts fixture; jump host remains trusted | Connection is rejected by host key verification |
+
+The experiment evaluated settings with `ssh -G`, removed additive identity and
+certificate lists, and wrote a temporary `-F` configuration containing only B.
+For the jump fixture it replaced ProxyJump with a separate `ssh -W` process
+reading the original configuration, so the jump kept its own key. Server logs
+confirmed successful A and B authentication in the respective sequence.
+Target-agent use was disabled in this experiment only. Windows SSH client
+behavior and interactive authentication were not tested. The Docker image stays
+a local test artifact; each run removes its container and generated keys.
+
+## Linux Recheck: 2026-09-20
+
+`docker run --rm --network none ssh-copy-id-identity-probe:local` passed all 14
+checks. Client/server package: `OpenSSH_9.6p1 Ubuntu-3ubuntu13.19` with OpenSSL
+`3.0.13`. Upstream commit: `eabf1987de772f0f2d772fd6bd72b4c84d0ab780`;
+script SHA-256: `a331afd275d386fd1a699e42fa1514699cf86c744ef62df3e5240d89e1443650`.
+The experiment remains limited to the fixed direct/jump file-key configuration.
+
 ## Windows PowerShell Default Shell: 2026-09-23
 
 Environment: a second dockur project, `ssh-copy-id-win11-ps`, created from a
@@ -322,6 +355,226 @@ o2 found the blank line; o5 found `the key was not written to
 image rebuilt with a static BusyBox 1.37.0 from `busybox:1.37.0-musl` copied to
 `/usr/bin/od`, all five passed on Windows. o4 passes without `od` because no
 other writer touched the file. smoke.sh passed on Windows and WSL.
+
+## Stage 1.5 on a Unix-like Destination: 2026-10-11
+
+Host: Windows 11 Pro 26300, rustc 1.97.1, Docker Engine 28.5.1. Destination:
+the L02 fixture image. The CLI gives `ssh` and `ssh-add` files as their standard
+streams.
+
+### Fixture Tests (U02)
+
+Command, with each client's directory first on `PATH` and `SSH_AUTH_SOCK` unset:
+
+```sh
+cargo test --test unix_destination -- --ignored --test-threads=1
+```
+
+| Client first on `PATH` | Result |
+| --- | --- |
+| Git for Windows `OpenSSH_10.0p2` | 35 passed |
+| `OpenSSH_for_Windows_9.5p2` | 34 passed; i22 cannot run |
+
+The 35 tests include requirement 4 (i25 to i28: `-n` checks, lists the key, and
+creates or changes nothing; with `-f` it makes no connection) and requirement 5
+(i23 and i24: `-f` installs without the private key file before `-i` and appends
+an installed key again). i22 starts a private `ssh-agent` on a socket, which the
+Windows OpenSSH agent, a service, does not create; the Windows agent is covered
+by A02. Windows OpenSSH's `ssh-keygen` ends the `.pub` file with CRLF and Git's
+with LF; the tests expect the line as the file gives it ([line endings](../design.md#line-endings)).
+
+### Authentication Prompts through the CLI (A01)
+
+[cli_probe.py](../../tests/prototypes/ssh-prompt/cli_probe.py) ran
+`ssh-copy-id.exe` in a ConPTY pseudo console (Python 3.12.11, pywinpty 3.0.5);
+each case installs a new key and then logs in with it.
+
+| Case | `OpenSSH_for_Windows_9.5p2` | Git for Windows `OpenSSH_10.0p2` |
+| --- | --- | --- |
+| Password typed at the console prompt | Exit 0, the key logs in | Exit 0, the key logs in |
+| Passphrase of the encrypted control key typed at the console prompt | Exit 0, the key logs in; asked twice, for the check and the installation | Exit 0, the key logs in; asked once |
+| Ctrl-C at the password prompt | Exit 1, the key is not installed | Exit 1, the key is not installed |
+| No console, password authentication | Exit 1 after 1.7 s, the key is not installed | Exit 1 after 1.7 s, the key is not installed |
+
+### Recheck after the Release Review: 2026-10-12
+
+After the stream files moved under `~/.ssh` and a console without a window
+started counting as no console, the fixture tests gave the same results as
+above with both clients, and every case of the CLI prompt probe passed again
+with both. With Windows OpenSSH 9.5p2 against L02:
+
+| Case | Result |
+| --- | --- |
+| `TEMP` and `TMP` naming a path under a regular file | The key is installed and verified, exit 0 |
+| A private key readable by Everyone, first run | Checked as not installed, since `ssh` reads the private key only after the server accepts the public key; installed, then the verification warns with `ssh`'s `Load key "…": bad permissions` line |
+| The same key, second run | The check is inconclusive with that line and the key is appended again, as upstream appends it |
+| Started with `CREATE_NO_WINDOW` or `DETACHED_PROCESS` | `ssh` runs with `BatchMode=yes` ([windows_console.rs](../../tests/windows_console.rs), also run in CI) |
+
+## Inherited Profile ACL (W07, First Check): 2026-10-13
+
+Environment: the `ssh-copy-id-win11-ps` guest (build `26200`, guest OpenSSH
+`9.5.5.1`, `StrictModes` not set, so its default `yes`, and
+`AuthorizedKeysFile .ssh/authorized_keys`), host client
+`OpenSSH_for_Windows_9.5p2`. Command from the repository root (PowerShell 7):
+
+```powershell
+./tests/environments/windows/Test-InheritedAcl.ps1 -IdentityFile work/windows-fixture-ps/smoke_key -KnownHostsFile work/windows-fixture-ps/known_hosts -Port 22223 -EvidenceRoot work/windows-fixture-ps
+```
+
+`fixtureuser` had no `.ssh`. In its own password-authenticated session, as
+ssh-copy-id has it before a key is installed, it created `.ssh` and
+`authorized_keys` with `New-Item` and `WriteAllText`, changing no ACL. The
+three checks passed:
+
+| Check | Result |
+| --- | --- |
+| Public-key login with that key file | Accepted |
+| The same login after an administrator granted `BUILTIN\Users:(M)` on the file | Rejected; sshd logged `Bad permissions. Try removing permissions for user: BUILTIN\\Users (S-1-5-32-545) on file C:/Users/fixtureuser/.ssh/authorized_keys.` and `Authentication refused.` |
+| The same login after cleanup removed the file and `.ssh` | Rejected |
+
+The ACLs as created:
+
+| Object | Owner | Entries |
+| --- | --- | --- |
+| `C:\Users\fixtureuser` | `SYSTEM` | `SYSTEM`, `Administrators`, `fixtureuser`: `(OI)(CI)(F)`; a capability SID with `(S,X)`, not inheritable |
+| `.ssh` | `fixtureuser` | `SYSTEM`, `Administrators`, `fixtureuser`: `(I)(OI)(CI)(F)` |
+| `.ssh\authorized_keys` | `fixtureuser` | `SYSTEM`, `Administrators`, `fixtureuser`: `(I)(F)` |
+
+On a default profile the inherited entries are the same principals and rights
+as the explicit ACL in the design, and the owner is already the account. A
+profile whose inheritable entries grant write to another principal would pass
+that entry on to new objects; this run did not cover such a profile.
+
+## pwsh Default Shell (W06): 2026-10-14
+
+Environment: a third dockur project, `ssh-copy-id-win11-pwsh`, created from a
+copy of the `ssh-copy-id-win11-ps` disk while that guest was stopped. Same
+guest build `26200.6584` and guest OpenSSH `9.5.5.1`; host client
+`OpenSSH_for_Windows_9.5p2`. Host bindings: web `8008`, SSH `22224`. PowerShell
+7.6.7 was installed from `PowerShell-7.6.7-win-x64.msi` of the PowerShell
+GitHub release `v7.6.7`, whose SHA-256 matched the release's `hashes.sha256` on
+the host and again in the guest, with `msiexec /i … /qn /norestart ADD_PATH=1`
+(exit 0). Windows PowerShell stays installed. Default shell:
+`C:\Program Files\PowerShell\7\pwsh.exe`, file version `7.6.7.500`. Evidence remains under
+ignored `work/windows-fixture-pwsh/`; the administrator control key is the one
+in `work/windows-fixture-ps/`, since the disk is a copy.
+
+Commands from the repository root (PowerShell 7):
+
+```powershell
+$fixture = @{ Port = 22224; IdentityFile = 'work/windows-fixture-ps/smoke_key'; KnownHostsFile = 'work/windows-fixture-pwsh/known_hosts' }
+./tests/environments/windows/Set-DefaultShell.ps1 -Shell pwsh @fixture
+./tests/environments/windows/Test-Smoke.ps1 -ExpectedShellProcess pwsh.exe @fixture
+./tests/environments/windows/Test-StandardUser.ps1 -ExpectedShellProcess pwsh.exe -ExpectedCmdExitCode 1 -EvidenceRoot work/windows-fixture-pwsh @fixture
+```
+
+The administrator smoke test passed with `pwsh.exe` as the process that
+interprets the SSH command, whose command line was
+`"c:\program files\powershell\7\pwsh.exe" -c "<command>"`. The standard-user
+test passed its five assertions with the expected exit code 1; a first run
+expecting 37 failed only at that assertion, after the earlier ones had passed.
+
+Administrator probes, recorded in `work/windows-fixture-pwsh/exit-code-probes.json`,
+gave the same statuses as under Windows PowerShell:
+
+| SSH command | Exit status |
+| --- | --- |
+| `exit 37` | 37 |
+| `cmd.exe /d /c exit 37` | 1 |
+| `cmd.exe /d /c exit 0` | 0 |
+| `powershell.exe -NoProfile -Command "exit 37"` | 1 |
+| `powershell.exe -NoProfile -NonInteractive -EncodedCommand <exit 37>` | 1 |
+| `cmd.exe /d /c exit 37; exit $LASTEXITCODE` | 37 |
+| `$host.SetShouldExit(37)` | 37 |
+| `nonexistent-command-xyz` | 1 |
+
+The `-EncodedCommand` row has the form the CLI sends to a Windows destination,
+so its script's exit status does not reach the client under a PowerShell
+default shell either. Under `pwsh` the error for an unknown command reached the
+client with ANSI color sequences although no terminal was requested.
+
+## Shell-Family Probe (W09): 2026-10-14
+
+Windows side: the `ssh-copy-id-win11-pwsh` guest of W06, with the default shell
+switched to `cmd.exe`, Windows PowerShell, and `pwsh` in turn and restored to
+`pwsh` afterwards. Unix side: a throwaway container of the L02 image, with
+`keyuser`'s login shell switched to `/bin/sh` (dash), `/bin/dash`, `/bin/bash`,
+`/usr/bin/tcsh`, and `pwsh` 7.6.7 extracted from `powershell-7.6.7-linux-x64.tar.gz`
+of the PowerShell GitHub release, whose SHA-256 matched the release's
+`hashes.sha256`. Commands from the repository root:
+
+```powershell
+./tests/environments/windows/Test-ShellProbe.ps1
+docker run --rm --entrypoint sh -v "$PWD/tests/environments/linux:/probe:ro" -v "<dir with pwsh.tar.gz>:/pwsh:ro" ssh-copy-id-l02:local /probe/probe-shells.sh
+```
+
+Each probe ran as the SSH command without a startup step and with one that
+prints `startup-line`: `.bashrc`, `.cshrc`, cmd's `AutoRun` value, and a
+PowerShell profile under the default execution policy and under
+`RemoteSigned`. Every run exited 0. Standard output after the
+`ssh-copy-id-probe:` marker, CRLF line endings on Windows:
+
+| Default or login shell | `echo ssh-copy-id-probe:%OS%:$0` | `echo ssh-copy-id-probe:%OS%:$0/$home` |
+| --- | --- | --- |
+| `cmd.exe` | `Windows_NT:$0` | `Windows_NT:$0/$home` |
+| Windows PowerShell | `%OS%:` | `%OS%:/C:\Users\fixtureadmin` |
+| `pwsh` on Windows | `%OS%:` | `%OS%:/C:\Users\fixtureadmin` |
+| `pwsh` on Linux | `%OS%:` | `%OS%://home/keyuser` |
+| `sh`, `dash`, `bash` | `%OS%:sh`, `%OS%:dash`, `%OS%:bash` | `%OS%:sh/`, `%OS%:dash/`, `%OS%:bash/` |
+| `tcsh` | `%OS%:tcsh` | `%OS%:tcsh//home/keyuser` |
+
+Every startup line came before the probe line. Under Windows PowerShell's
+default execution policy the profile was not loaded and its error went to
+standard error, leaving standard output unchanged. Without `$home`, `pwsh` on
+Linux prints the same as PowerShell on Windows; with it, the home path tells
+them apart. Afterwards the guest had no `AutoRun` value or profile, the
+current user's execution policy was `Undefined`, and the default shell was
+`pwsh` again.
+
+## WSL Default Shell and sshd Inside WSL (W10): 2026-10-15
+
+A copy of the `ssh-copy-id-win11-ps` disk (Windows PowerShell default shell) ran
+under the pinned dockur image on a second Linux host with nested KVM (Intel
+Celeron J4125), with `VMX: "Y"` in a Compose override: with dockur's default
+`-vmx`, WSL 2 failed with `HCS_E_HYPERV_NOT_INSTALLED`. Its ports were bound to
+that host's loopback and reached through an SSH tunnel. In the guest, the
+Windows Subsystem for Linux and Virtual Machine Platform features were enabled,
+WSL 3.0.3 was installed from `wsl.3.0.3.0.x64.msi` of the microsoft/WSL GitHub
+release (SHA-256 `AE977286974255BD26BF925F00F40F5692C6B2084155CBC0563C09AEA091F211`),
+since the inbox `wsl.exe` would not install it from an sshd session, and
+Ubuntu 24.04.5 was installed for `fixtureadmin` with `wsl --install --web-download`.
+Its default user `wsluser` had a fresh test key in `~/.ssh/authorized_keys`.
+Command from the repository root:
+
+```powershell
+./tests/environments/windows/Test-WslShell.ps1
+```
+
+The script set the Windows sshd's `DefaultShell` to `wsl.exe`, to `wsl.exe`
+with `DefaultShellCommandOption` `--`, and to `bash.exe`, each time with a
+scheduled task that restores Windows PowerShell, and then started an sshd on
+port 2222 inside WSL, reached through the Windows sshd's TCP forwarding. The
+probe and the environment listing ran as `fixtureadmin` with the control key,
+whose key file is the shared administrator file; the test key logged in as
+`fixtureadmin` on the Windows sshd and as `wsluser` on the sshd inside WSL.
+
+| Destination | Probe exit and output | `SSH_`/`WSL` variables | Test key |
+| --- | --- | --- | --- |
+| Windows sshd, `wsl.exe` | 255; `Invalid command line argument: -c` in UTF-16 on standard output | Command failed the same way | Rejected |
+| Windows sshd, `wsl.exe`, option `--` | 127; nothing on standard output; `bash` reports the whole expanded line, `echo ssh-copy-id-probe:%OS%:/bin/bash/`, as a missing command | Command failed the same way | Rejected |
+| Windows sshd, `bash.exe` | 0; `ssh-copy-id-probe:%OS%:/bin/bash/` | No `SSH_` variable; `WSL_DISTRO_NAME`, `WSL_INTEROP`, empty `WSLENV` | Rejected |
+| sshd inside WSL | 0; `ssh-copy-id-probe:%OS%:bash/` | `SSH_CLIENT`, `SSH_CONNECTION`; no `WSL` variable | Accepted |
+
+Wherever a shell ran inside WSL, it was `wsluser`'s, with `HOME` `/home/wsluser`.
+With a default shell that starts WSL, a key in the WSL home does not
+authenticate, since the Windows sshd reads the Windows account's key file. The
+probe stops each of those runs before any write: two print no marker line, and
+`bash.exe` puts the shell's path in `$0`, which the Unix-like form excludes,
+while an sshd inside WSL passes the bare name, as on Linux (W09). WSL also
+printed `Failed to start the systemd user session` to standard error in the
+`wsl.exe` run with `--`. Afterwards the default shell was Windows
+PowerShell with no `DefaultShellCommandOption`, the restore task was gone, and
+the guest was stopped.
 
 ## Stage 2 on a Windows Destination: 2026-10-21
 
@@ -639,256 +892,3 @@ and built them, and the zip the release workflow builds held `ssh-copy-id.exe`,
 | --- | --- | --- |
 | `unix_destination` against L02 | `OpenSSH_for_Windows_9.5p2` | 35 passed; i22 cannot run |
 | `unix_destination` against L02 | `OpenSSH_10.0p2` | 36 passed |
-
-## Stage 1.5 on a Unix-like Destination: 2026-10-11
-
-Host: Windows 11 Pro 26300, rustc 1.97.1, Docker Engine 28.5.1. Destination:
-the L02 fixture image. The CLI gives `ssh` and `ssh-add` files as their standard
-streams.
-
-### Fixture Tests (U02)
-
-Command, with each client's directory first on `PATH` and `SSH_AUTH_SOCK` unset:
-
-```sh
-cargo test --test unix_destination -- --ignored --test-threads=1
-```
-
-| Client first on `PATH` | Result |
-| --- | --- |
-| Git for Windows `OpenSSH_10.0p2` | 35 passed |
-| `OpenSSH_for_Windows_9.5p2` | 34 passed; i22 cannot run |
-
-The 35 tests include requirement 4 (i25 to i28: `-n` checks, lists the key, and
-creates or changes nothing; with `-f` it makes no connection) and requirement 5
-(i23 and i24: `-f` installs without the private key file before `-i` and appends
-an installed key again). i22 starts a private `ssh-agent` on a socket, which the
-Windows OpenSSH agent, a service, does not create; the Windows agent is covered
-by A02. Windows OpenSSH's `ssh-keygen` ends the `.pub` file with CRLF and Git's
-with LF; the tests expect the line as the file gives it ([line endings](../design.md#line-endings)).
-
-### Authentication Prompts through the CLI (A01)
-
-[cli_probe.py](../../tests/prototypes/ssh-prompt/cli_probe.py) ran
-`ssh-copy-id.exe` in a ConPTY pseudo console (Python 3.12.11, pywinpty 3.0.5);
-each case installs a new key and then logs in with it.
-
-| Case | `OpenSSH_for_Windows_9.5p2` | Git for Windows `OpenSSH_10.0p2` |
-| --- | --- | --- |
-| Password typed at the console prompt | Exit 0, the key logs in | Exit 0, the key logs in |
-| Passphrase of the encrypted control key typed at the console prompt | Exit 0, the key logs in; asked twice, for the check and the installation | Exit 0, the key logs in; asked once |
-| Ctrl-C at the password prompt | Exit 1, the key is not installed | Exit 1, the key is not installed |
-| No console, password authentication | Exit 1 after 1.7 s, the key is not installed | Exit 1 after 1.7 s, the key is not installed |
-
-### Recheck after the Release Review: 2026-10-12
-
-After the stream files moved under `~/.ssh` and a console without a window
-started counting as no console, the fixture tests gave the same results as
-above with both clients, and every case of the CLI prompt probe passed again
-with both. With Windows OpenSSH 9.5p2 against L02:
-
-| Case | Result |
-| --- | --- |
-| `TEMP` and `TMP` naming a path under a regular file | The key is installed and verified, exit 0 |
-| A private key readable by Everyone, first run | Checked as not installed, since `ssh` reads the private key only after the server accepts the public key; installed, then the verification warns with `ssh`'s `Load key "…": bad permissions` line |
-| The same key, second run | The check is inconclusive with that line and the key is appended again, as upstream appends it |
-| Started with `CREATE_NO_WINDOW` or `DETACHED_PROCESS` | `ssh` runs with `BatchMode=yes` ([windows_console.rs](../../tests/windows_console.rs), also run in CI) |
-
-## Inherited Profile ACL (W07, First Check): 2026-10-13
-
-Environment: the `ssh-copy-id-win11-ps` guest (build `26200`, guest OpenSSH
-`9.5.5.1`, `StrictModes` not set, so its default `yes`, and
-`AuthorizedKeysFile .ssh/authorized_keys`), host client
-`OpenSSH_for_Windows_9.5p2`. Command from the repository root (PowerShell 7):
-
-```powershell
-./tests/environments/windows/Test-InheritedAcl.ps1 -IdentityFile work/windows-fixture-ps/smoke_key -KnownHostsFile work/windows-fixture-ps/known_hosts -Port 22223 -EvidenceRoot work/windows-fixture-ps
-```
-
-`fixtureuser` had no `.ssh`. In its own password-authenticated session, as
-ssh-copy-id has it before a key is installed, it created `.ssh` and
-`authorized_keys` with `New-Item` and `WriteAllText`, changing no ACL. The
-three checks passed:
-
-| Check | Result |
-| --- | --- |
-| Public-key login with that key file | Accepted |
-| The same login after an administrator granted `BUILTIN\Users:(M)` on the file | Rejected; sshd logged `Bad permissions. Try removing permissions for user: BUILTIN\\Users (S-1-5-32-545) on file C:/Users/fixtureuser/.ssh/authorized_keys.` and `Authentication refused.` |
-| The same login after cleanup removed the file and `.ssh` | Rejected |
-
-The ACLs as created:
-
-| Object | Owner | Entries |
-| --- | --- | --- |
-| `C:\Users\fixtureuser` | `SYSTEM` | `SYSTEM`, `Administrators`, `fixtureuser`: `(OI)(CI)(F)`; a capability SID with `(S,X)`, not inheritable |
-| `.ssh` | `fixtureuser` | `SYSTEM`, `Administrators`, `fixtureuser`: `(I)(OI)(CI)(F)` |
-| `.ssh\authorized_keys` | `fixtureuser` | `SYSTEM`, `Administrators`, `fixtureuser`: `(I)(F)` |
-
-On a default profile the inherited entries are the same principals and rights
-as the explicit ACL in the design, and the owner is already the account. A
-profile whose inheritable entries grant write to another principal would pass
-that entry on to new objects; this run did not cover such a profile.
-
-## pwsh Default Shell (W06): 2026-10-14
-
-Environment: a third dockur project, `ssh-copy-id-win11-pwsh`, created from a
-copy of the `ssh-copy-id-win11-ps` disk while that guest was stopped. Same
-guest build `26200.6584` and guest OpenSSH `9.5.5.1`; host client
-`OpenSSH_for_Windows_9.5p2`. Host bindings: web `8008`, SSH `22224`. PowerShell
-7.6.7 was installed from `PowerShell-7.6.7-win-x64.msi` of the PowerShell
-GitHub release `v7.6.7`, whose SHA-256 matched the release's `hashes.sha256` on
-the host and again in the guest, with `msiexec /i … /qn /norestart ADD_PATH=1`
-(exit 0). Windows PowerShell stays installed. Default shell:
-`C:\Program Files\PowerShell\7\pwsh.exe`, file version `7.6.7.500`. Evidence remains under
-ignored `work/windows-fixture-pwsh/`; the administrator control key is the one
-in `work/windows-fixture-ps/`, since the disk is a copy.
-
-Commands from the repository root (PowerShell 7):
-
-```powershell
-$fixture = @{ Port = 22224; IdentityFile = 'work/windows-fixture-ps/smoke_key'; KnownHostsFile = 'work/windows-fixture-pwsh/known_hosts' }
-./tests/environments/windows/Set-DefaultShell.ps1 -Shell pwsh @fixture
-./tests/environments/windows/Test-Smoke.ps1 -ExpectedShellProcess pwsh.exe @fixture
-./tests/environments/windows/Test-StandardUser.ps1 -ExpectedShellProcess pwsh.exe -ExpectedCmdExitCode 1 -EvidenceRoot work/windows-fixture-pwsh @fixture
-```
-
-The administrator smoke test passed with `pwsh.exe` as the process that
-interprets the SSH command, whose command line was
-`"c:\program files\powershell\7\pwsh.exe" -c "<command>"`. The standard-user
-test passed its five assertions with the expected exit code 1; a first run
-expecting 37 failed only at that assertion, after the earlier ones had passed.
-
-Administrator probes, recorded in `work/windows-fixture-pwsh/exit-code-probes.json`,
-gave the same statuses as under Windows PowerShell:
-
-| SSH command | Exit status |
-| --- | --- |
-| `exit 37` | 37 |
-| `cmd.exe /d /c exit 37` | 1 |
-| `cmd.exe /d /c exit 0` | 0 |
-| `powershell.exe -NoProfile -Command "exit 37"` | 1 |
-| `powershell.exe -NoProfile -NonInteractive -EncodedCommand <exit 37>` | 1 |
-| `cmd.exe /d /c exit 37; exit $LASTEXITCODE` | 37 |
-| `$host.SetShouldExit(37)` | 37 |
-| `nonexistent-command-xyz` | 1 |
-
-The `-EncodedCommand` row has the form the CLI sends to a Windows destination,
-so its script's exit status does not reach the client under a PowerShell
-default shell either. Under `pwsh` the error for an unknown command reached the
-client with ANSI color sequences although no terminal was requested.
-
-## Shell-Family Probe (W09): 2026-10-14
-
-Windows side: the `ssh-copy-id-win11-pwsh` guest of W06, with the default shell
-switched to `cmd.exe`, Windows PowerShell, and `pwsh` in turn and restored to
-`pwsh` afterwards. Unix side: a throwaway container of the L02 image, with
-`keyuser`'s login shell switched to `/bin/sh` (dash), `/bin/dash`, `/bin/bash`,
-`/usr/bin/tcsh`, and `pwsh` 7.6.7 extracted from `powershell-7.6.7-linux-x64.tar.gz`
-of the PowerShell GitHub release, whose SHA-256 matched the release's
-`hashes.sha256`. Commands from the repository root:
-
-```powershell
-./tests/environments/windows/Test-ShellProbe.ps1
-docker run --rm --entrypoint sh -v "$PWD/tests/environments/linux:/probe:ro" -v "<dir with pwsh.tar.gz>:/pwsh:ro" ssh-copy-id-l02:local /probe/probe-shells.sh
-```
-
-Each probe ran as the SSH command without a startup step and with one that
-prints `startup-line`: `.bashrc`, `.cshrc`, cmd's `AutoRun` value, and a
-PowerShell profile under the default execution policy and under
-`RemoteSigned`. Every run exited 0. Standard output after the
-`ssh-copy-id-probe:` marker, CRLF line endings on Windows:
-
-| Default or login shell | `echo ssh-copy-id-probe:%OS%:$0` | `echo ssh-copy-id-probe:%OS%:$0/$home` |
-| --- | --- | --- |
-| `cmd.exe` | `Windows_NT:$0` | `Windows_NT:$0/$home` |
-| Windows PowerShell | `%OS%:` | `%OS%:/C:\Users\fixtureadmin` |
-| `pwsh` on Windows | `%OS%:` | `%OS%:/C:\Users\fixtureadmin` |
-| `pwsh` on Linux | `%OS%:` | `%OS%://home/keyuser` |
-| `sh`, `dash`, `bash` | `%OS%:sh`, `%OS%:dash`, `%OS%:bash` | `%OS%:sh/`, `%OS%:dash/`, `%OS%:bash/` |
-| `tcsh` | `%OS%:tcsh` | `%OS%:tcsh//home/keyuser` |
-
-Every startup line came before the probe line. Under Windows PowerShell's
-default execution policy the profile was not loaded and its error went to
-standard error, leaving standard output unchanged. Without `$home`, `pwsh` on
-Linux prints the same as PowerShell on Windows; with it, the home path tells
-them apart. Afterwards the guest had no `AutoRun` value or profile, the
-current user's execution policy was `Undefined`, and the default shell was
-`pwsh` again.
-
-## WSL Default Shell and sshd Inside WSL (W10): 2026-10-15
-
-A copy of the `ssh-copy-id-win11-ps` disk (Windows PowerShell default shell) ran
-under the pinned dockur image on a second Linux host with nested KVM (Intel
-Celeron J4125), with `VMX: "Y"` in a Compose override: with dockur's default
-`-vmx`, WSL 2 failed with `HCS_E_HYPERV_NOT_INSTALLED`. Its ports were bound to
-that host's loopback and reached through an SSH tunnel. In the guest, the
-Windows Subsystem for Linux and Virtual Machine Platform features were enabled,
-WSL 3.0.3 was installed from `wsl.3.0.3.0.x64.msi` of the microsoft/WSL GitHub
-release (SHA-256 `AE977286974255BD26BF925F00F40F5692C6B2084155CBC0563C09AEA091F211`),
-since the inbox `wsl.exe` would not install it from an sshd session, and
-Ubuntu 24.04.5 was installed for `fixtureadmin` with `wsl --install --web-download`.
-Its default user `wsluser` had a fresh test key in `~/.ssh/authorized_keys`.
-Command from the repository root:
-
-```powershell
-./tests/environments/windows/Test-WslShell.ps1
-```
-
-The script set the Windows sshd's `DefaultShell` to `wsl.exe`, to `wsl.exe`
-with `DefaultShellCommandOption` `--`, and to `bash.exe`, each time with a
-scheduled task that restores Windows PowerShell, and then started an sshd on
-port 2222 inside WSL, reached through the Windows sshd's TCP forwarding. The
-probe and the environment listing ran as `fixtureadmin` with the control key,
-whose key file is the shared administrator file; the test key logged in as
-`fixtureadmin` on the Windows sshd and as `wsluser` on the sshd inside WSL.
-
-| Destination | Probe exit and output | `SSH_`/`WSL` variables | Test key |
-| --- | --- | --- | --- |
-| Windows sshd, `wsl.exe` | 255; `Invalid command line argument: -c` in UTF-16 on standard output | Command failed the same way | Rejected |
-| Windows sshd, `wsl.exe`, option `--` | 127; nothing on standard output; `bash` reports the whole expanded line, `echo ssh-copy-id-probe:%OS%:/bin/bash/`, as a missing command | Command failed the same way | Rejected |
-| Windows sshd, `bash.exe` | 0; `ssh-copy-id-probe:%OS%:/bin/bash/` | No `SSH_` variable; `WSL_DISTRO_NAME`, `WSL_INTEROP`, empty `WSLENV` | Rejected |
-| sshd inside WSL | 0; `ssh-copy-id-probe:%OS%:bash/` | `SSH_CLIENT`, `SSH_CONNECTION`; no `WSL` variable | Accepted |
-
-Wherever a shell ran inside WSL, it was `wsluser`'s, with `HOME` `/home/wsluser`.
-With a default shell that starts WSL, a key in the WSL home does not
-authenticate, since the Windows sshd reads the Windows account's key file. The
-probe stops each of those runs before any write: two print no marker line, and
-`bash.exe` puts the shell's path in `$0`, which the Unix-like form excludes,
-while an sshd inside WSL passes the bare name, as on Linux (W09). WSL also
-printed `Failed to start the systemd user session` to standard error in the
-`wsl.exe` run with `--`. Afterwards the default shell was Windows
-PowerShell with no `DefaultShellCommandOption`, the restore task was gone, and
-the guest was stopped.
-
-## Linux Selected-Identity Experiment: 2026-09-20
-
-The [Docker experiment](../../tests/prototypes/identity-isolation/README.md) (L01)
-ran the pinned upstream script, SHA-256
-`a331afd275d386fd1a699e42fa1514699cf86c744ef62df3e5240d89e1443650`, with Ubuntu
-24.04 and OpenSSH `9.6p1 Ubuntu-3ubuntu13.19`, and passed 14 checks. It tests the
-fixed script with Ubuntu's SSH binaries, not a build of the OpenSSH source tree
-at the reference commit.
-
-| Scenario | Observed result, both direct and through one jump host |
-| --- | --- |
-| Only A is authorized, B is selected, client config contains A | Upstream exits 0, reports all keys skipped, and leaves B uninstalled |
-| Generated configuration contains only B; B is absent | Probe is rejected with exit 255 and `Permission denied` |
-| B is added to the target's authorized keys | The same isolated probe succeeds |
-| Target host key is removed from the known-hosts fixture; jump host remains trusted | Connection is rejected by host key verification |
-
-The experiment evaluated settings with `ssh -G`, removed additive identity and
-certificate lists, and wrote a temporary `-F` configuration containing only B.
-For the jump fixture it replaced ProxyJump with a separate `ssh -W` process
-reading the original configuration, so the jump kept its own key. Server logs
-confirmed successful A and B authentication in the respective sequence.
-Target-agent use was disabled in this experiment only. Windows SSH client
-behavior and interactive authentication were not tested. The Docker image stays
-a local test artifact; each run removes its container and generated keys.
-
-## Linux Recheck: 2026-09-20
-
-`docker run --rm --network none ssh-copy-id-identity-probe:local` passed all 14
-checks. Client/server package: `OpenSSH_9.6p1 Ubuntu-3ubuntu13.19` with OpenSSL
-`3.0.13`. Upstream commit: `eabf1987de772f0f2d772fd6bd72b4c84d0ab780`;
-script SHA-256: `a331afd275d386fd1a699e42fa1514699cf86c744ef62df3e5240d89e1443650`.
-The experiment remains limited to the fixed direct/jump file-key configuration.
