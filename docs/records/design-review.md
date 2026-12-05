@@ -281,6 +281,12 @@ already needs the authentication, input, and failure contracts above.
 
 ## Second Round: 2026-09-24
 
+The findings and dispositions below are as they stood on 2026-09-24. For what
+the table leaves open, the current decisions are in the design:
+[concurrent appends in normal mode](../design.md#recorded-difference-existing-parent-directory-of-a-custom-target),
+[certificate and `cert-authority` lines](../design.md#recorded-difference-one-key-per-selected-file),
+and [prompts on Windows](../design.md#authentication-interaction).
+
 The second round covered the whole design, the pinned upstream script and
 manual, the Linux experiment, and fixture results W01 to W05. Its proposals were
 decided one at a time on 2026-09-24 and recorded as DL-11 to DL-23 in the
