@@ -76,7 +76,7 @@ The roles of the documents under `docs/` are listed in
 - When a difference is accepted, update the design document and add or update its comparison row in both language versions of the differences list. Preserve its ID and link to the detailed decision.
 - If a decision originated in the review, record its disposition there and link to the design. Keep unaccepted proposals distinct from accepted requirements.
 - Describe upstream differences neutrally; do not label them as defects or bug fixes without an explicit decision to do so. Each difference states the apparent upstream intent and the reason to differ, taken from the design stance list.
-- Distinguish accepted designs from implemented and verified behavior. Record verification narratives in the validation document; the design document names the validation matrix rows it depends on.
+- Distinguish accepted designs from implemented and verified behavior. Record verification narratives in the [validation results](docs/records/validation-results.md); the design document names the validation matrix rows it depends on.
 - The design and the differences list are living documents: when a decision changes, edit the section so it states the current design. Do not add decision dates, "superseded" notes, or former behavior; the history is in git.
 - What is not decided goes in [open-questions.md](docs/open-questions.md), not in the design. When an item is decided, remove it there and state the result in the design.
 - Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. The validation matrix states current status and may be linked.

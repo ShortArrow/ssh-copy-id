@@ -261,4 +261,4 @@ reports the resulting value and shell file version. New sessions used the new
 shell without restarting `sshd`. The tests report the process that sshd started
 to interpret the command and, for the standard user, the exit status observed
 for `cmd.exe /d /c exit 37`. Results and the exit-code measurements are in the
-[validation record](../../../docs/validation.md#windows-powershell-default-shell-2026-09-23).
+[validation record](../../../docs/records/validation-results.md#windows-powershell-default-shell-2026-09-23).
