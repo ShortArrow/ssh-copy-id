@@ -260,5 +260,5 @@ removes the value; `pwsh` requires PowerShell 7 installed in the guest) and
 reports the resulting value and shell file version. New sessions used the new
 shell without restarting `sshd`. The tests report the process that sshd started
 to interpret the command and, for the standard user, the exit status observed
-for `cmd.exe /d /c exit 37`. Results and the exit-code measurements are in the
-[validation record](../../../docs/records/validation-results.md#windows-powershell-default-shell-2026-09-23).
+for `cmd.exe /d /c exit 37`. The observed exit status is in row W05 of the
+[validation matrix](../../../docs/validation.md#matrix).

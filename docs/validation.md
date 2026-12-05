@@ -13,8 +13,11 @@ the U rows. Behavioral differences remain indexed in [compatibility](compatibili
 - Use `passed`, `failed`, or `pending`; never count an unrun scenario as passed.
 - Keep reproducible scripts beside their fixtures. Keep generated private keys,
   raw logs, and transient results under ignored `work/`, outside documentation.
+- Add each run as a dated section of the
+  [validation results](records/validation-results.md), in date order.
 - Describe setup failures separately from product differences. Link accepted
-  decisions to the design rather than duplicating their rationale here.
+  decisions to the design at the commit the record is written against, rather
+  than duplicating their rationale here.
 - Use isolated fixtures for default-shell, server-configuration, and destructive
   permission scenarios. Preserve failed-run evidence and report cleanup failures.
 
