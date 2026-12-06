@@ -47,8 +47,44 @@ a pull request. It refuses a commit that breaks the rules in
 [Branches and pull requests](#branches-and-pull-requests). It also refuses a
 document under `docs/` changed without its translation, a `D-xx`, `O-xx` or
 `U-xx` that `src/` or a living document mentions but no row defines in both
-language versions, and a relative link in a Markdown file whose file or heading
-is not in the tree. It does not judge whether the documents are right, or whether
+language versions, a relative link in a Markdown file whose file or heading
+is not in the tree, and a link into `docs/records/` from a document other than
+`docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and the records. A link
+here is an inline link, a reference definition, also in a block quote or a
+list item, an HTML `href`, or a URL of this repository's files on GitHub
+under `blob/`, `blame/`, `tree/` or `raw/`. A relative target is read after
+its backslash escapes, numeric character references and percent-encoded ASCII
+are decoded; a URL is read after its percent-encoded ASCII only. A URL leads
+into the records when `docs/records` is a part of its path after that word,
+so a branch named `docs/records` counts as well.
+Fenced and indented code blocks, inline code and HTML comments are not read.
+
+The check reads lines rather than parsing Markdown. It is there to stop a
+link made by mistake, not one written to get past it, and it misses these:
+
+- Lines it takes for code or a comment when they are not, such as the
+  indented second paragraph of a list item whose first line is a bare `-`.
+  Others are an HTML comment opened in a paragraph and never closed, inline
+  code delimited by backtick runs of different lengths, an escaped backtick
+  inside inline code, a fence on a paragraph's continuation line, and a fence
+  left open inside a list item.
+- Rare spellings of a GitHub URL, such as one with `:443` after the host.
+  Others are `./` between the owner and the repository name, an autolink
+  starting with `www.`, and a `/` written with a backslash escape or as a
+  numeric character reference.
+- Rare forms of syntax, such as an `href=` whose value is on the next line.
+  Others are a reference label over two lines, an escaped `]` in a label, and
+  the `src` of an `img`.
+
+It also reads a link inside an HTML block, inside a fence or indented code in
+a block quote, inside indented code in a list item, or inside inline code that
+spans lines as if it were text, cuts a target at its first `)`, leaves
+percent-encoded bytes outside ASCII encoded, and reports an anchor of a
+Setext heading, a title underlined with `=` or `-`, as a heading the file
+lacks. A URL that reaches this repository
+under another name, such as a fork, a `raw.githubusercontent.com` address or a
+shortened link, is not recognized: which names lead here cannot be read from
+the tree. The check does not judge whether the documents are right, or whether
 a commit marked `Behavior: unchanged` really is; review does. To run the same
 check on each commit in your clone, install the commit-msg hook once:
 
@@ -74,12 +110,12 @@ The roles of the documents under `docs/` are listed in
 - A decision in the design states the forces it weighs and the alternatives it refuses, each with the reason that still holds, so a later reader can tell whether that reason has expired before keeping or reversing the decision. When a reason stops holding, rewrite the decision.
 - When the design defines a behavior the standards or the OpenSSH documentation leave open, add or update its `U-xx` row in both language versions of [definitions.md](docs/definitions.md), citing the source section.
 - When a difference is accepted, update the design document and add or update its comparison row in both language versions of the differences list. Preserve its ID and link to the detailed decision.
-- If a decision originated in the review, record its disposition there and link to the design. Keep unaccepted proposals distinct from accepted requirements.
+- If a decision originated in the review, state it in the design; the review keeps the finding as it stood that day and points at the design section with a relative link. Keep unaccepted proposals distinct from accepted requirements.
 - Describe upstream differences neutrally; do not label them as defects or bug fixes without an explicit decision to do so. Each difference states the apparent upstream intent and the reason to differ, taken from the design stance list.
-- Distinguish accepted designs from implemented and verified behavior. Record verification narratives in the validation document; the design document names the validation matrix rows it depends on.
+- Distinguish accepted designs from implemented and verified behavior. Record verification narratives as the [recording policy](docs/validation.md#recording-policy) says; the design document names the validation matrix rows it depends on.
 - The design and the differences list are living documents: when a decision changes, edit the section so it states the current design. Do not add decision dates, "superseded" notes, or former behavior; the history is in git.
 - What is not decided goes in [open-questions.md](docs/open-questions.md), not in the design. When an item is decided, remove it there and state the result in the design.
-- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. The validation matrix states current status and may be linked.
+- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. Only the documents index, the validation matrix and the changelog link into the records.
 - When moving or renaming a document or a heading, update the links to it; the documentation check refuses a relative link whose file or heading is gone.
 
 ## Changelog

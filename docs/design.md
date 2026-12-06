@@ -232,7 +232,8 @@ written as a one-line public key file in the scratch directory and passed with
 other rules of the check are unchanged. The files are `agent-key-<n>.pub`, and
 the probe logs `check-<n>.log` and `verify-<n>.log`, all in the scratch
 directory; with several keys, each warning and verification line starts with
-`key <n> from ssh-add -L:`.
+`key <n> from ssh-add -L:`. The agent is asked once, before the first check, and
+the keys it listed then are the ones checked, installed, and verified.
 
 ### Recorded Difference: Agent Without `SSH_AUTH_SOCK`
 
@@ -540,6 +541,11 @@ shell, a native child command's nonzero exit status reaches the client as 1
 (destination difference [O-04](compatibility.md#destination-differences),
 validation rows W05 and W06).
 Usage errors exit 1, as in upstream.
+
+The installation runs once per run. After any outcome other than Installed,
+the run stops and reports that outcome; it does not run the installation again,
+with or without the installed-key check, so an ambiguous failure never leads to
+a second append.
 
 The format is one line per key,
 `ssh-copy-id: key=<n> result=<added|skipped|failed|uncertain> path=<file>`, then one
@@ -1141,7 +1147,11 @@ Separate the CLI, key selection, installed-key checks, connections, destination
 policy, and file updates.
 
 The backend for the first two milestones is the system `ssh.exe`, and `sftp.exe`
-for `-s`. It is expected to reuse the user's SSH configuration, authentication,
+for `-s`. `ssh` and `ssh-add` are run by name and found as Rust's
+`std::process::Command` finds a program: on Windows in the directory of
+`ssh-copy-id.exe`, then the system and Windows directories, then `PATH`;
+elsewhere on `PATH`, as upstream's shell finds them. Each is found on its own,
+and nothing checks that the two come from one OpenSSH installation. It is expected to reuse the user's SSH configuration, authentication,
 agent, jump hosts, and host key verification; whether interactive prompts coexist
 with public key data on stdin is verified in stage 0. A Rust SSH/SFTP
 library is reconsidered only if it can satisfy the authentication delegation
