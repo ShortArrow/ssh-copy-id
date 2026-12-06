@@ -52,10 +52,11 @@ is not in the tree, and a link into `docs/records/` from a document other than
 `docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and the records. A link
 here is an inline link, a reference definition, also in a block quote or a
 list item, an HTML `href`, or a URL of this repository's files on GitHub
-under `blob/`, `blame/`, `tree/` or `raw/`. A target is read after its
-backslash escapes, numeric character references and percent-encoded ASCII
-are decoded. A URL leads into the records when `docs/records` is a part of
-its path after that word, so a branch named `docs/records` counts as well.
+under `blob/`, `blame/`, `tree/` or `raw/`. A relative target is read after
+its backslash escapes, numeric character references and percent-encoded ASCII
+are decoded; a URL is read after its percent-encoded ASCII only. A URL leads
+into the records when `docs/records` is a part of its path after that word,
+so a branch named `docs/records` counts as well.
 Fenced and indented code blocks, inline code and HTML comments are not read.
 
 The check reads lines rather than parsing Markdown. It is there to stop a
@@ -68,17 +69,19 @@ link made by mistake, not one written to get past it, and it misses these:
   inside inline code, a fence on a paragraph's continuation line, and a fence
   left open inside a list item.
 - Rare spellings of a GitHub URL, such as one with `:443` after the host.
-  Others are `./` between the owner and the repository name, and an autolink
-  starting with `www.`.
+  Others are `./` between the owner and the repository name, an autolink
+  starting with `www.`, and a `/` written with a backslash escape or as a
+  numeric character reference.
 - Rare forms of syntax, such as an `href=` whose value is on the next line.
   Others are a reference label over two lines, an escaped `]` in a label, and
   the `src` of an `img`.
 
 It also reads a link inside an HTML block, inside a fence or indented code in
-a block quote, or inside inline code that spans lines as if it were text,
-cuts a target at its first `)`, leaves percent-encoded bytes outside ASCII
-encoded, and reports an anchor of a Setext heading, a title underlined with
-`=` or `-`, as a heading the file lacks. A URL that reaches this repository
+a block quote, inside indented code in a list item, or inside inline code that
+spans lines as if it were text, cuts a target at its first `)`, leaves
+percent-encoded bytes outside ASCII encoded, and reports an anchor of a
+Setext heading, a title underlined with `=` or `-`, as a heading the file
+lacks. A URL that reaches this repository
 under another name, such as a fork, a `raw.githubusercontent.com` address or a
 shortened link, is not recognized: which names lead here cannot be read from
 the tree. The check does not judge whether the documents are right, or whether
