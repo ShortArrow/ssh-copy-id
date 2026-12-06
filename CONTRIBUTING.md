@@ -64,14 +64,16 @@ link made by mistake, not one written to get past it, and it misses these:
 
 - Lines it takes for code or a comment when they are not, such as the
   indented second paragraph of a list item whose first line is a bare `-`.
-  Others are an HTML comment opened in a paragraph and never closed, inline
+  Others are a paragraph of a list item indented four spaces after one indented
+  less, an HTML comment opened in a paragraph and never closed, text after an
+  empty comment `<!-->` in a paragraph up to the next `-->` in the file, inline
   code delimited by backtick runs of different lengths, an escaped backtick
   inside inline code, a fence on a paragraph's continuation line, and a fence
   left open inside a list item.
 - Rare spellings of a GitHub URL, such as one with `:443` after the host.
   Others are `./` between the owner and the repository name, an autolink
   starting with `www.`, and a `/` written with a backslash escape or as a
-  numeric character reference.
+  character reference, numeric or named (`&sol;`).
 - Rare forms of syntax, such as an `href=` whose value is on the next line.
   Others are a reference label over two lines, an escaped `]` in a label, and
   the `src` of an `img`.
