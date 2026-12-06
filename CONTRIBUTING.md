@@ -42,14 +42,15 @@ CI runs the Windows destination tests against the Windows runner itself. The
 dockur guest is run by hand for what the runner cannot check; see
 [tests/environments/windows](tests/environments/windows/README.md).
 
-CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) over every commit of
-a pull request. It refuses a commit that breaks the rules in
-[Branches and pull requests](#branches-and-pull-requests). It also refuses a
-document under `docs/` changed without its translation, a `D-xx`, `O-xx` or
-`U-xx` that `src/` or a living document mentions but no row defines in both
-language versions, a relative link in a Markdown file whose file or heading
-is not in the tree, and a link into `docs/records/` from a document other than
-`docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and the records. A link
+CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) on a pull request.
+On each of its commits, the check refuses one that breaks the rules in
+[Branches and pull requests](#branches-and-pull-requests) or changes a document
+under `docs/` without its translation. On the tree at the head only, it refuses
+a `D-xx`, `O-xx` or `U-xx` that `src/` or a living document mentions but no row
+defines in both language versions, a relative link in a Markdown file whose
+file or heading is not in the tree, and a link into `docs/records/` from a
+document other than `docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and
+the records; a link one commit adds and a later one removes is not seen. A link
 here is an inline link, a reference definition, also in a block quote or a
 list item, an HTML `href`, or a URL of this repository's files on GitHub
 under `blob/`, `blame/`, `tree/` or `raw/`. A relative target is read after
@@ -98,8 +99,7 @@ The hook sees only the staged change, so on `git commit --amend` it checks just
 what the amendment adds; CI checks the whole commit. On a branch that does not
 have `scripts/check-docs.sh` yet, the hook says so and lets the commit through. On a push to `main`, CI
 checks the commits the push added. When the previous tip is unknown, as after a
-force-push or on a manual run, it checks only the `D-xx`, `O-xx` and `U-xx`
-references.
+force-push or on a manual run, it checks only the tree at the head.
 
 ## Documentation
 
