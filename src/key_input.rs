@@ -572,4 +572,38 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn c10_base64_may_hold_a_slash_and_a_plus() {
+        assert_eq!(count(prepare(b"ssh-rsa AAAA/b+c= u@h\n")), Ok(1));
+    }
+
+    #[test]
+    fn c11_security_key_types_are_key_types() {
+        for keytype in [
+            "sk-ssh-ed25519@openssh.com",
+            "sk-ecdsa-sha2-nistp256@openssh.com",
+        ] {
+            let given = input(&format!("{keytype} {{K}} u@h\n"));
+            assert_eq!(count(prepare(&given)), Ok(1), "{keytype}");
+        }
+    }
+
+    #[test]
+    fn c12_a_backslash_outside_quotes_does_not_escape_a_quote() {
+        let given = input("environment=\\\"a b\" ssh-ed25519 {K}\n");
+        assert_eq!(count(prepare(&given)), Ok(1));
+    }
+
+    #[test]
+    fn c13_a_begin_line_without_private_key_is_malformed_not_private() {
+        let given = input("-----BEGIN CERTIFICATE-----\n");
+        assert_eq!(prepare(&given), Err(InputError::Malformed { line: 1 }));
+    }
+
+    #[test]
+    fn c14_a_comment_naming_a_private_key_without_begin_is_a_comment() {
+        let given = input("# PRIVATE KEY is kept elsewhere\nssh-ed25519 {K}\n");
+        assert_eq!(count(prepare(&given)), Ok(1));
+    }
 }
