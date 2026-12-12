@@ -174,6 +174,12 @@ mod imp {
             claim_interrupt(CTRL_C_EVENT);
         }
     }
+
+    /// Whether the handler claims console event `event`.
+    #[cfg(test)]
+    pub fn claims(event: u32) -> bool {
+        unsafe { claim_interrupt(event) != 0 }
+    }
 }
 
 #[cfg(unix)]
@@ -313,6 +319,17 @@ mod tests {
         assert!(!interrupted());
         imp::simulate_interrupt();
         assert!(interrupted());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn p14_closing_logoff_and_shutdown_are_left_to_the_default_handler() {
+        const CTRL_CLOSE_EVENT: u32 = 2;
+        const CTRL_LOGOFF_EVENT: u32 = 5;
+        const CTRL_SHUTDOWN_EVENT: u32 = 6;
+        for event in [CTRL_CLOSE_EVENT, CTRL_LOGOFF_EVENT, CTRL_SHUTDOWN_EVENT] {
+            assert!(!imp::claims(event), "{event}");
+        }
     }
 
     #[test]
