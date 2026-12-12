@@ -294,7 +294,7 @@ judge_program='
         printf "%s:%s links to %s, which has no such heading\n", f[2], f[3], f[6]
       if ((f[1] == "U" ? f[4] ~ /(^|\/)docs\/records(\/|$)/ : f[4] ~ /^docs\/records(\/|$)/) && f[2] !~ /^docs\/records\// &&
           f[2] != "docs/README.md" && f[2] != "docs/validation.md" && f[2] != "CHANGELOG.md")
-        printf "%s:%s links to %s, a record; only docs/README.md, docs/validation.md and CHANGELOG.md link into docs/records/\n", f[2], f[3], f[6]
+        printf "%s:%s links to %s, a record; only docs/README.md, docs/validation.md, CHANGELOG.md and the records themselves link into docs/records/\n", f[2], f[3], f[6]
     }
   }'
 
