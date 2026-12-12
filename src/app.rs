@@ -728,6 +728,7 @@ mod tests {
         scratch_parents: Rc<RefCell<Vec<PathBuf>>>,
         removed: Rc<RefCell<Vec<PathBuf>>>,
         scratch_creation_fails: bool,
+        write_fails: bool,
         fails_to_start: Option<&'static str>,
         interrupt_during: Option<usize>,
         interrupted: Rc<Cell<bool>>,
@@ -967,6 +968,7 @@ mod tests {
         let written = Rc::clone(&ssh.written);
         let interrupted = Rc::clone(&ssh.interrupted);
         let scratch_creation_fails = ssh.scratch_creation_fails;
+        let write_fails = ssh.write_fails;
         let read_file = |p: &Path| {
             if unreadable.contains(p) {
                 return Err(io::Error::new(
@@ -1005,6 +1007,12 @@ mod tests {
             Ok(parent.join(SCRATCH_NAME))
         };
         let write_file = |p: &Path, contents: &[u8]| {
+            if write_fails {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "Permission denied",
+                ));
+            }
             logs.borrow_mut().insert(p.to_path_buf(), contents.to_vec());
             written
                 .borrow_mut()
@@ -2293,6 +2301,88 @@ mod tests {
         assert_eq!(run.status, 0, "{}", run.err);
         assert!(run.err.contains("the key authenticates"), "{}", run.err);
         assert!(!run.err.contains("could not be verified"), "{}", run.err);
+    }
+
+    #[test]
+    fn a74_a_nul_byte_or_an_inner_carriage_return_in_the_key_file_stops_before_any_connection() {
+        for (contents, problem) in [
+            (format!("{KEY}\0\n"), "line 1 contains a NUL byte"),
+            (
+                format!("# comment\n{KEY}\rmore\n"),
+                "line 2 contains a carriage return inside the line",
+            ),
+        ] {
+            let mut files = files();
+            files.insert(PathBuf::from("C:/k/id.pub"), contents.into_bytes());
+            let run = execute_with(&invocation(), files, true, false, FakeSsh::new());
+            assert_eq!(run.status, 1);
+            assert!(run.ssh.calls.is_empty(), "{:?}", run.ssh.kinds());
+            assert_eq!(
+                run.err,
+                format!("ssh-copy-id: ERROR: 'C:/k/id.pub' {problem}\n")
+            );
+        }
+    }
+
+    #[test]
+    fn a75_an_interrupt_during_the_version_query_stops_before_the_configuration_query() {
+        let mut ssh = FakeSsh::new().probe(255, DENIED).installs(INSTALLED);
+        ssh.interrupt_during = Some(0);
+        let run = execute(ssh);
+        assert_eq!(run.status, 1);
+        assert_eq!(run.ssh.kinds(), ["version"]);
+        assert!(
+            run.err
+                .ends_with("ssh-copy-id: ERROR: interrupted; nothing was written\n"),
+            "{}",
+            run.err
+        );
+        removed_only_the_scratch_directory(&run);
+    }
+
+    #[test]
+    fn a76_tilde_and_backslash_in_identity_is_expanded_with_home() {
+        let mut invocation = invocation();
+        invocation.key = KeySelection::File {
+            public_key: PathBuf::from("~\\id.pub"),
+            private_key: PathBuf::from("~\\id"),
+        };
+        let home = PathBuf::from("C:/home");
+        let files = HashMap::from([
+            (home.join("id.pub"), format!("{KEY}\n").into_bytes()),
+            (home.join("id"), b"private".to_vec()),
+        ]);
+        let run = execute_with(
+            &invocation,
+            files,
+            true,
+            false,
+            FakeSsh::new().probe(0, ACCEPTED),
+        );
+        assert_eq!(run.status, 0, "{}", run.err);
+        let (args, _, _) = run.ssh.call("probe");
+        assert!(
+            args.contains(&home.join("id").display().to_string()),
+            "{args:?}"
+        );
+    }
+
+    #[test]
+    fn c16_an_agent_key_file_that_cannot_be_written_stops_before_any_ssh_run() {
+        let mut ssh = listing_agent_keys(installs_and_verifies(), &format!("{KEY}\n"));
+        ssh.write_fails = true;
+        let run = without_identity(ssh);
+        assert_eq!(run.status, 1);
+        assert_eq!(run.ssh.kinds(), ["agent"]);
+        assert!(
+            run.err.ends_with(&format!(
+                "ssh-copy-id: ERROR: cannot write {}: Permission denied\n",
+                agent_key_file(1)
+            )),
+            "{}",
+            run.err
+        );
+        removed_only_the_scratch_directory(&run);
     }
 
     fn home_ssh(name: &str) -> PathBuf {
