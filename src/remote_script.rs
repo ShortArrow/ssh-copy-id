@@ -1459,6 +1459,69 @@ mod tests {
         );
     }
 
+    #[test]
+    fn s53_a_last_line_without_a_newline_is_written_with_one_and_counted() {
+        let home = Home::new();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n{KEY_B}"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Installed,
+                keys: vec![
+                    added(1, b".ssh/authorized_keys"),
+                    added(2, b".ssh/authorized_keys"),
+                ],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh/authorized_keys")).unwrap(),
+            format!("{KEY_A}\n{KEY_B}\n")
+        );
+    }
+
+    /// Puts a `restorecon` first on the script's `PATH` that writes its
+    /// arguments, one per line, to `restorecon.args` in the home directory.
+    fn with_recording_restorecon(home: &Home) -> &'static str {
+        fs::create_dir_all(home.file("bin")).unwrap();
+        fs::write(
+            home.file("bin/restorecon"),
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > restorecon.args\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(
+                home.file("bin/restorecon"),
+                fs::Permissions::from_mode(0o755),
+            )
+            .unwrap();
+        }
+        "PATH=\"$HOME/bin:$PATH\";"
+    }
+
+    #[test]
+    fn s54_an_added_key_restores_the_labels_of_the_directory_and_the_file() {
+        let home = Home::new();
+        let setup = with_recording_restorecon(&home);
+        let (report, _) = home.run_after(setup, None, &format!("{KEY_A}\n"));
+        assert_eq!(report.outcome, Outcome::Installed);
+        assert_eq!(
+            fs::read_to_string(home.file("restorecon.args")).unwrap(),
+            "-F\n--\n.ssh\n.ssh/authorized_keys\n"
+        );
+    }
+
+    #[test]
+    fn s55_a_run_that_adds_no_key_restores_no_labels() {
+        let home = Home::new();
+        let setup = with_recording_restorecon(&home);
+        fs::create_dir_all(home.file(".ssh/authorized_keys")).unwrap();
+        let (report, _) = home.run_after(setup, None, &format!("{KEY_A}\n"));
+        assert_eq!(report.outcome, Outcome::Unchanged);
+        assert!(!home.file("restorecon.args").exists());
+    }
+
     #[cfg(unix)]
     #[test]
     fn h04_missing_final_newline_is_added_without_od() {
