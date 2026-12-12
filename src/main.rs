@@ -307,4 +307,63 @@ mod tests {
             "{USAGE}"
         );
     }
+
+    /// `a` followed by what no Unicode text holds: a lone surrogate on
+    /// Windows, the byte 0xFF elsewhere.
+    fn not_unicode_argument() -> OsString {
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStringExt;
+            OsString::from_wide(&[0x61, 0xD800])
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            OsString::from_vec(vec![0x61, 0xFF])
+        }
+    }
+
+    #[test]
+    fn m20_unicode_arguments_are_kept_in_order() {
+        let args = ["-p", "22", "u@hé"].map(OsString::from);
+        assert_eq!(
+            unicode_arguments(args.into_iter()),
+            Ok(vec!["-p".to_string(), "22".to_string(), "u@hé".to_string()])
+        );
+    }
+
+    #[test]
+    fn m21_the_first_argument_that_is_not_unicode_is_returned() {
+        let args = [
+            OsString::from("-p"),
+            not_unicode_argument(),
+            OsString::from("b"),
+        ];
+        assert_eq!(
+            unicode_arguments(args.into_iter()),
+            Err(not_unicode_argument())
+        );
+    }
+
+    #[test]
+    fn m22_an_argument_that_is_not_unicode_is_named_with_its_escape() {
+        let named = if cfg!(windows) {
+            r#""a\u{d800}""#
+        } else {
+            r#""a\xFF""#
+        };
+        assert_eq!(
+            not_unicode(&not_unicode_argument()),
+            format!("ssh-copy-id: ERROR: argument is not valid Unicode: {named}")
+        );
+    }
+
+    #[test]
+    fn m23_a_status_that_is_not_a_byte_exits_1() {
+        assert_eq!(exit_status(0), 0);
+        assert_eq!(exit_status(1), 1);
+        assert_eq!(exit_status(255), 255);
+        assert_eq!(exit_status(256), 1);
+        assert_eq!(exit_status(-1), 1);
+    }
 }
