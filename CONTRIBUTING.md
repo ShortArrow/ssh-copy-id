@@ -43,17 +43,22 @@ dockur guest is run by hand for what the runner cannot check; see
 [tests/environments/windows](tests/environments/windows/README.md).
 
 CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) on a pull request.
-On each of its commits, the check refuses one that breaks the rules in
-[Branches and pull requests](#branches-and-pull-requests) or changes a document
-under `docs/` without its translation. On the tree at the head only, it refuses
-a `D-xx`, `O-xx` or `U-xx` that `src/` or a living document mentions but no row
-defines in both language versions, a relative link in a Markdown file whose
-file or heading is not in the tree, and a link into `docs/records/` from a
-document other than `docs/README.md`, `docs/validation.md`, `CHANGELOG.md` and
-the records; a link one commit adds and a later one removes is not seen. A link
-here is an inline link, a reference definition, also in a block quote or a
-list item, an HTML `href`, or a URL of this repository's files on GitHub
-under `blob/`, `blame/`, `tree/` or `raw/`. A relative target is read after
+On each of its commits other than merges, the check refuses one that changes
+`src/` without a `Behavior:` trailer or declares both, one declaring
+`Behavior: changed` that adds no line under `[Unreleased]` in the changelog or
+changes no document under `docs/`, one whose message names a `D-xx` or `O-xx`
+with no row in both language versions of the differences list, and one that
+changes a document under `docs/` without its translation. It does not check
+signatures, branch names or the form of a message. On the tree at the head
+only, it refuses a `D-xx`, `O-xx` or `U-xx` that `src/` or a living document
+mentions but no row defines in both language versions, a relative link in a
+Markdown file whose file or heading is not in the tree, and a link into
+`docs/records/` from a document other than `docs/README.md`,
+`docs/validation.md`, `CHANGELOG.md` and the records; a link one commit adds
+and a later one removes is not seen. A link here is an inline link, a
+reference definition, also in a block quote or a list item, an HTML `href`, or
+a URL of this repository's files on GitHub under `blob/`, `blame/`, `tree/` or
+`raw/`. A relative target is read after
 its backslash escapes, numeric character references and percent-encoded ASCII
 are decoded; a URL is read after its percent-encoded ASCII only. A URL leads
 into the records when `docs/records` is a part of its path after that word,
