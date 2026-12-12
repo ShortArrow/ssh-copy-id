@@ -156,6 +156,108 @@ expect_commit fail "Change main
 Behavior: changed
 Behavior: unchanged" "a message declaring both behaviors fails" "both 'Behavior: changed' and 'Behavior: unchanged'"
 
+new_repo c20; printf 'See [the plan](docs/plan.md).\n' > guide.md; git add guide.md
+expect_commit fail "Add a guide" "a link to a file not in the tree fails" "guide.md:1 links to docs/plan.md, which is not in the tree"
+
+new_repo c21; printf '# Design\n\n## Key Input\n' > docs/design.md; cp docs/design.md docs/design.jp.md
+printf 'See [input](docs/design.md#key-output).\n' > guide.md; git add -A
+expect_commit fail "Add a guide" "a link to a heading the file lacks fails" "guide.md:1 links to docs/design.md#key-output, which has no such heading"
+
+new_repo c22
+printf '# Design\n\n## Exit Statuses, Messages, and `-n`\n\n## Notes\n\n## Notes\n\n## 終了コード・メッセージ・特殊な接続先\n' > docs/design.md
+cp docs/design.md docs/design.jp.md
+printf '%s\n' '# Guide' '' '[a](docs/design.md#exit-statuses-messages-and--n) [b](docs/design.md#notes-1)' \
+  '[c](docs/design.md#終了コードメッセージ特殊な接続先) [d](#guide) [e](docs/) [f](./docs/../guide.md)' > guide.md
+git add -A
+expect_commit pass "Add a guide" "links to existing files, directories and headings pass"
+
+new_repo c23
+printf '%s\n' '# Guide' '' '`[a](nope.md)` and' '```' '[b](nope.md)' '```' '[c](https://example.invalid/nope.md) [d](mailto:a@example.invalid)' > guide.md
+git add guide.md
+expect_commit pass "Add a guide" "links in code and links to other sites are not checked"
+
+new_repo c24; printf 'See [the guide](guide.md#nowhere).\r\n' > notes.md; printf '# Guide\r\n' > guide.md; git add -A
+expect_commit fail "Add notes" "an anchor is checked in a CRLF file too" "notes.md:1 links to guide.md#nowhere, which has no such heading"
+
+new_repo c25; printf '# メモ\n' > docs/設計メモ.md
+printf 'See [the memo](docs/設計メモ.md#メモ).\n' > guide.md; git add -A
+expect_commit pass "Add a guide" "a link to a file with a Japanese name passes"
+
+new_repo c26; mkdir -p docs/records; printf '# Run
+' > docs/records/run.md
+printf 'See [the run](docs/records/run.md).
+' > guide.md; git add -A
+expect_commit fail "Add a guide" "a living document linking into the records fails" "guide.md:1 links to docs/records/run.md, a record; only docs/README.md, docs/validation.md, CHANGELOG.md and the records themselves link into docs/records/"
+
+new_repo c27; mkdir -p docs/records; printf '# Run
+' > docs/records/run.md
+printf 'See [the run](records/run.md#run).
+' | tee docs/README.md >> docs/validation.md
+printf 'See [the run](docs/records/run.md).
+' >> CHANGELOG.md
+printf 'See [the run](run.md).
+' > docs/records/other.md; git add -A
+expect_commit pass "Add records" "the index, the matrix, the changelog and other records may link into the records"
+
+# A guide whose line $2 links into the records written as $1; expects $3.
+records_link() { # <label> <line> <pass|fail>
+  new_repo "$4"; mkdir -p docs/records; printf '# Run\n' > docs/records/run.md
+  printf '%s\n' "$2" > guide.md; git add -A
+  if [ "$3" = fail ]; then
+    expect_commit fail "Add a guide" "$1" "guide.md:1 links to"
+  else
+    expect_commit pass "Add a guide" "$1"
+  fi
+}
+records_link "a reference definition into the records fails" '[run]: docs/records/run.md' fail c28
+records_link "an HTML link into the records fails" '<a href="docs/records/run.md">run</a>' fail c29
+records_link "an autolink to the records on GitHub fails" '<https://github.com/ShortArrow/ssh-copy-id/blob/main/docs/records/run.md>' fail c30
+records_link "an inline link to the records on GitHub fails" '[run](https://github.com/ShortArrow/ssh-copy-id/tree/main/docs/records)' fail c31
+records_link "a link to the records directory with a slash fails" '[runs](docs/records/)' fail c32
+records_link "a link to the records directory fails" '[runs](docs/records)' fail c33
+records_link "a link into the records with a title fails" '[run](docs/records/run.md "the run")' fail c34
+
+new_repo c35; printf 'See [the plan](plan.md "a plan").\n' > guide.md; git add guide.md
+expect_commit fail "Add a guide" "a link with a title to a file not in the tree fails" "guide.md:1 links to plan.md, which is not in the tree"
+
+new_repo c36; printf '%s\n' '# Guide' '' 'Write it so:' '' '    [x](nope.md)' '' 'Done.' > guide.md; git add guide.md
+expect_commit pass "Add a guide" "a link in an indented code block is not checked"
+
+new_repo c37; printf '%s\n' '# Guide' '' '- An item' '' '    with [x](nope.md) in its second paragraph' > guide.md; git add guide.md
+expect_commit fail "Add a guide" "a link in an indented list paragraph is still checked" "guide.md:5 links to nope.md, which is not in the tree"
+
+# A guide made of the lines after $4, beside a record and a file with a space
+# in its name; expects $2, and on failure the text $3.
+guide_case() { # <case> <pass|fail> <label> <text the failure must print> <line>...
+  new_repo "$1"; want=$2; label=$3; text=$4; shift 4
+  mkdir -p docs/records; printf '# Run\n' > docs/records/run.md; printf '# Plan\n' > 'plan b.md'
+  printf '%s\n' "$@" > guide.md; git add -A
+  expect_commit "$want" "Add a guide" "$label" "$text"
+}
+rec='a record; only'
+guide_case c38 fail "an inline link whose target is on the next line fails" "guide.md:2 links to" 'See [run](' 'docs/records/run.md).'
+guide_case c39 fail "an inline link with spaces around its target fails" "$rec" '[run]( docs/records/run.md )'
+guide_case c40 fail "a reference definition whose target is on the next line fails" "guide.md:2 links to" '[run]:' '  docs/records/run.md'
+guide_case c41 fail "a reference definition in a block quote fails" "$rec" '> [run]: docs/records/run.md'
+guide_case c42 fail "a reference definition in a list item fails" "$rec" '- [run]: docs/records/run.md'
+guide_case c43 fail "an unquoted href into the records fails" "$rec" '<a href=docs/records/run.md>run</a>'
+guide_case c44 fail "a GitHub URL with an encoded letter fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blob/main/docs/%72ecords/run.md>'
+guide_case c45 fail "a GitHub URL with a dot segment fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blob/main/./docs/records/run.md>'
+guide_case c46 fail "a GitHub URL on a branch whose name holds a slash fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blob/docs/records-links/docs/records/run.md>'
+guide_case c47 fail "a relative link with an encoded letter fails" "$rec" '[run](docs/%72ecords/run.md)'
+guide_case c48 fail "a line of backticks with a backtick after it opens no fence" "$rec" '```not`a fence' '[run](docs/records/run.md)'
+guide_case c49 pass "tildes do not close a fence of backticks" "" '```' '~~~' '[x](nope.md)' '```'
+guide_case c50 pass "three backticks do not close a fence of four" "" '````' '```' '[x](nope.md)' '````'
+guide_case c51 fail "a link between escaped backticks is read" "$rec" 'A \`[run](docs/records/run.md)\` here'
+guide_case c52 pass "a target in angle brackets with a space passes" "" '[plan](<plan b.md>)'
+guide_case c53 fail "a target in angle brackets is checked" "guide.md:1 links to nope b.md" '[plan](<nope b.md>)'
+guide_case c54 pass "a link in an HTML comment is not checked" "" '<!-- [x](nope.md) -->' '<!--' '[y](nope.md)' '-->'
+guide_case c55 fail "a link after an HTML comment on its line is checked" "guide.md:1 links to nope.md" '<!-- c --> [x](nope.md)'
+guide_case c56 fail "a GitHub blame URL into the records fails" "$rec" '<https://github.com/ShortArrow/ssh-copy-id/blame/main/docs/records/run.md>'
+guide_case c57 fail "a slash written as a character reference fails" "$rec" '[run](docs&#47;records/run.md)'
+guide_case c58 fail "a slash written as a hexadecimal character reference fails" "$rec" '[run](docs&#x2F;records/run.md)'
+guide_case c59 fail "a slash escaped with a backslash fails" "$rec" '[run](docs\/records/run.md)'
+
 echo "range"
 
 new_repo r01
@@ -202,6 +304,17 @@ expect_range fail "$base" "a named difference missing from the Japanese list fai
 
 new_repo r07
 expect_range fail no-such-commit "a base that names no commit fails" "cannot list the commits in no-such-commit..HEAD"
+
+new_repo r08
+base=$(git rev-parse HEAD)
+printf 'See [the plan](plan.md).\n' > guide.md; git add guide.md; git commit -q -m "Add a guide"
+expect_range fail "$base" "a broken link at the head fails" "guide.md:1 links to plan.md, which is not in the tree"
+
+new_repo r09; base=$(git rev-parse HEAD); mkdir -p docs/records; printf '# Run
+' > docs/records/run.md
+printf 'See [the run](docs/records/run.md).
+' > guide.md; git add -A; git commit -q -m "Add a guide"
+expect_range fail "$base" "a living document linking into the records at the head fails" "guide.md:1 links to docs/records/run.md, a record"
 
 echo "hook"
 

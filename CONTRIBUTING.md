@@ -42,12 +42,57 @@ CI runs the Windows destination tests against the Windows runner itself. The
 dockur guest is run by hand for what the runner cannot check; see
 [tests/environments/windows](tests/environments/windows/README.md).
 
-CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) over every commit of
-a pull request. It refuses a commit that breaks the rules in
-[Branches and pull requests](#branches-and-pull-requests). It also refuses a
-document under `docs/` changed without its translation, and a `D-xx`, `O-xx` or
-`U-xx` that `src/` or a living document mentions but no row defines in both
-language versions. It does not judge whether the documents are right, or whether
+CI also runs [scripts/check-docs.sh](scripts/check-docs.sh) on a pull request.
+On each of its commits other than merges, the check refuses one that changes
+`src/` without a `Behavior:` trailer or declares both, one declaring
+`Behavior: changed` that adds no line under `[Unreleased]` in the changelog or
+changes no document under `docs/`, one whose message names a `D-xx` or `O-xx`
+with no row in both language versions of the differences list, and one that
+changes a document under `docs/` without its translation. It does not check
+signatures, branch names or the form of a message. On the tree at the head
+only, it refuses a `D-xx`, `O-xx` or `U-xx` that `src/` or a living document
+mentions but no row defines in both language versions, a relative link in a
+Markdown file whose file or heading is not in the tree, and a link into
+`docs/records/` from a document other than `docs/README.md`,
+`docs/validation.md`, `CHANGELOG.md` and the records; a link one commit adds
+and a later one removes is not seen. A link here is an inline link, a
+reference definition, also in a block quote or a list item, an HTML `href`, or
+a URL of this repository's files on GitHub under `blob/`, `blame/`, `tree/` or
+`raw/`. A relative target is read after
+its backslash escapes, numeric character references and percent-encoded ASCII
+are decoded; a URL is read after its percent-encoded ASCII only. A URL leads
+into the records when `docs/records` is a part of its path after that word,
+so a branch named `docs/records` counts as well.
+Fenced and indented code blocks, inline code and HTML comments are not read.
+
+The check reads lines rather than parsing Markdown. It is there to stop a
+link made by mistake, not one written to get past it, and it misses these:
+
+- Lines it takes for code or a comment when they are not, such as the
+  indented second paragraph of a list item whose first line is a bare `-`.
+  Others are a paragraph of a list item indented four spaces after one indented
+  less, an HTML comment opened in a paragraph and never closed, text after an
+  empty comment `<!-->` in a paragraph up to the next `-->` in the file, inline
+  code delimited by backtick runs of different lengths, an escaped backtick
+  inside inline code, a fence on a paragraph's continuation line, and a fence
+  left open inside a list item.
+- Rare spellings of a GitHub URL, such as one with `:443` after the host.
+  Others are `./` between the owner and the repository name, an autolink
+  starting with `www.`, and a `/` written with a backslash escape or as a
+  character reference, numeric or named (`&sol;`).
+- Rare forms of syntax, such as an `href=` whose value is on the next line.
+  Others are a reference label over two lines, an escaped `]` in a label, and
+  the `src` of an `img`.
+
+It also reads a link inside an HTML block, inside a fence or indented code in
+a block quote, inside indented code in a list item, or inside inline code that
+spans lines as if it were text, cuts a target at its first `)`, leaves
+percent-encoded bytes outside ASCII encoded, and reports an anchor of a
+Setext heading, a title underlined with `=` or `-`, as a heading the file
+lacks. A URL that reaches this repository
+under another name, such as a fork, a `raw.githubusercontent.com` address or a
+shortened link, is not recognized: which names lead here cannot be read from
+the tree. The check does not judge whether the documents are right, or whether
 a commit marked `Behavior: unchanged` really is; review does. To run the same
 check on each commit in your clone, install the commit-msg hook once:
 
@@ -59,8 +104,7 @@ The hook sees only the staged change, so on `git commit --amend` it checks just
 what the amendment adds; CI checks the whole commit. On a branch that does not
 have `scripts/check-docs.sh` yet, the hook says so and lets the commit through. On a push to `main`, CI
 checks the commits the push added. When the previous tip is unknown, as after a
-force-push or on a manual run, it checks only the `D-xx`, `O-xx` and `U-xx`
-references.
+force-push or on a manual run, it checks only the tree at the head.
 
 ## Documentation
 
@@ -73,13 +117,13 @@ The roles of the documents under `docs/` are listed in
 - A decision in the design states the forces it weighs and the alternatives it refuses, each with the reason that still holds, so a later reader can tell whether that reason has expired before keeping or reversing the decision. When a reason stops holding, rewrite the decision.
 - When the design defines a behavior the standards or the OpenSSH documentation leave open, add or update its `U-xx` row in both language versions of [definitions.md](docs/definitions.md), citing the source section.
 - When a difference is accepted, update the design document and add or update its comparison row in both language versions of the differences list. Preserve its ID and link to the detailed decision.
-- If a decision originated in the review, record its disposition there and link to the design. Keep unaccepted proposals distinct from accepted requirements.
+- If a decision originated in the review, state it in the design; the review keeps the finding as it stood that day and points at the design section with a relative link. Keep unaccepted proposals distinct from accepted requirements.
 - Describe upstream differences neutrally; do not label them as defects or bug fixes without an explicit decision to do so. Each difference states the apparent upstream intent and the reason to differ, taken from the design stance list.
-- Distinguish accepted designs from implemented and verified behavior. Record verification narratives in the validation document; the design document names the validation matrix rows it depends on.
+- Distinguish accepted designs from implemented and verified behavior. Record verification narratives as the [recording policy](docs/validation.md#recording-policy) says; the design document names the validation matrix rows it depends on.
 - The design and the differences list are living documents: when a decision changes, edit the section so it states the current design. Do not add decision dates, "superseded" notes, or former behavior; the history is in git.
 - What is not decided goes in [open-questions.md](docs/open-questions.md), not in the design. When an item is decided, remove it there and state the result in the design.
-- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. The validation matrix states current status and may be linked.
-- Check relative links and section anchors when moving or renaming documents or headings.
+- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. Only the documents index, the validation matrix, the changelog and the records themselves link into the records.
+- When moving or renaming a document or a heading, update the links to it; the documentation check refuses a relative link whose file or heading is gone.
 
 ## Changelog
 
