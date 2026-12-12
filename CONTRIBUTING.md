@@ -122,7 +122,7 @@ The roles of the documents under `docs/` are listed in
 - Distinguish accepted designs from implemented and verified behavior. Record verification narratives as the [recording policy](docs/validation.md#recording-policy) says; the design document names the validation matrix rows it depends on.
 - The design and the differences list are living documents: when a decision changes, edit the section so it states the current design. Do not add decision dates, "superseded" notes, or former behavior; the history is in git.
 - What is not decided goes in [open-questions.md](docs/open-questions.md), not in the design. When an item is decided, remove it there and state the result in the design.
-- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. Only the documents index, the validation matrix and the changelog link into the records.
+- Living documents do not link to dated records such as validation result sections or the review; records may link to living documents. Only the documents index, the validation matrix, the changelog and the records themselves link into the records.
 - When moving or renaming a document or a heading, update the links to it; the documentation check refuses a relative link whose file or heading is gone.
 
 ## Changelog
