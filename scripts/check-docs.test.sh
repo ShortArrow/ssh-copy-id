@@ -187,7 +187,7 @@ new_repo c26; mkdir -p docs/records; printf '# Run
 ' > docs/records/run.md
 printf 'See [the run](docs/records/run.md).
 ' > guide.md; git add -A
-expect_commit fail "Add a guide" "a living document linking into the records fails" "guide.md:1 links to docs/records/run.md, a record; only docs/README.md, docs/validation.md and CHANGELOG.md link into docs/records/"
+expect_commit fail "Add a guide" "a living document linking into the records fails" "guide.md:1 links to docs/records/run.md, a record; only docs/README.md, docs/validation.md, CHANGELOG.md and the records themselves link into docs/records/"
 
 new_repo c27; mkdir -p docs/records; printf '# Run
 ' > docs/records/run.md
