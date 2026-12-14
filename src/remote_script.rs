@@ -370,12 +370,17 @@ mod tests {
         }
     }
 
+    /// `root` and everything under it that is not a link: setting the mode of a
+    /// link sets that of the file it points at, such as the tools in
+    /// `with_tools_hidden`.
     #[cfg(unix)]
     fn walk(root: &std::path::Path) -> Vec<PathBuf> {
         let mut found = vec![root.to_path_buf()];
         if let Ok(entries) = fs::read_dir(root) {
             for entry in entries.flatten() {
-                found.extend(walk(&entry.path()));
+                if !entry.file_type().is_ok_and(|kind| kind.is_symlink()) {
+                    found.extend(walk(&entry.path()));
+                }
             }
         }
         found
