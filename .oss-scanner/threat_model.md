@@ -17,7 +17,12 @@
 - This image is Linux. The Windows-only code in `src/windows_script.rs` and `src/platform.rs` can be read and reasoned about but not run here; a report on it should say how it was reached.
 
 ## How to exercise it
-- The binary is `/src/target/debug/ssh-copy-id`. `cargo test --locked` runs the unit tests and the tests that need no Docker host; the tests marked `#[ignore]` need a Docker host and do not run here. The tests `s10_unwritable_file_is_left_unchanged_and_reported` and `s12_unreadable_nonempty_file_is_not_written` are expected to fail as root, which ignores file modes.
+- The binary is `/src/target/debug/ssh-copy-id`. The tests that need a Docker host are marked `#[ignore]` and do not run here. Run the others as the ordinary user the image has, because root ignores file modes and `s10_unwritable_file_is_left_unchanged_and_reported`, `s12_unreadable_nonempty_file_is_not_written` and `s45_unwritable_parent_is_reported_and_left_unchanged` fail as root:
+
+```sh
+runuser -u builder -- env CARGO_HOME=/home/builder/.cargo cargo test --locked --no-fail-fast
+```
+
 - To run the command against a real server, start the sshd in the image on loopback and install a key for `keyuser` with a key the server already accepts:
 
 ```sh
