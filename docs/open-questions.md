@@ -8,7 +8,7 @@ result is stated in the [design](design.md).
 | `cargo install` on Linux installs a binary named `ssh-copy-id`, which can shadow OpenSSH's command in `PATH`, while Linux packages use `ssh-copy-id-rs`. Which name should the crate's binary use on Linux? | Crate publishing and Linux distribution |
 | When to ship an `aarch64-pc-windows-msvc` build; no fixture runs on Arm | Release targets |
 | Package names for APT, pacman, and similar systems | Linux packages (stage 3) |
-| Install channels beyond crates.io and GitHub releases, such as winget | Releases after v0.0.1 |
+| Install channels beyond crates.io, GitHub releases, and winget | Releases after v0.0.1 |
 | How `-s` tells authentication rejection apart from other failures when the SFTP session cannot be established (D-02) | `-s` (stage 3) |
 | How much concurrency `-s` supports beyond the change check before upload (D-08) | `-s` (stage 3) |
 | How `-s` finds `sftp`, and whether it must come from the same OpenSSH installation as `ssh` | `-s` (stage 3) |
