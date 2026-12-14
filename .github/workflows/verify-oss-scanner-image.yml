@@ -1,0 +1,39 @@
+name: Verify the OSS Scanner image
+
+# Runs on this branch only. Builds .oss-scanner/Dockerfile, runs the tests again with no network and runs the
+# commands that .oss-scanner/threat_model.md gives, taken from that file.
+on:
+  push:
+    branches: [verify/oss-scanner-image]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        shell: bash
+        run: |
+          start=$(date +%s)
+          docker build --progress=plain -t oss-image -f .oss-scanner/Dockerfile . > build.log 2>&1 || { tail -n 80 build.log; exit 1; }
+          echo "build seconds: $(( $(date +%s) - start ))"
+          grep -E '^test result|^test .*FAILED|^failures:|WARNING' build.log || true
+          docker images oss-image --format 'image size: {{.Size}}'
+      - name: Run the tests again with no network, as root
+        shell: bash
+        run: |
+          docker run --rm --network none oss-image cargo test --locked > tests.log 2>&1 || true
+          grep -E '^test result|^test .*FAILED|^failures:|Running|Doc-tests' tests.log
+      - name: Run the commands of the threat model with no network
+        shell: bash
+        run: |
+          awk '/^```sh$/{f=1;next} /^```$/{f=0} f' .oss-scanner/threat_model.md > recipe.sh
+          cat recipe.sh
+          { cat recipe.sh; echo 'test "$(wc -l < /home/keyuser/.ssh/authorized_keys)" = 2'; } \
+            | docker run --rm -i --network none oss-image bash -ex
