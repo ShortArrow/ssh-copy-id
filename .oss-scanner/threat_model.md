@@ -37,6 +37,7 @@ install -m 600 -o keyuser -g keyuser /tmp/control.pub /home/keyuser/.ssh/authori
 cat /home/keyuser/.ssh/authorized_keys
 ```
 
+- The command warns that the key could not be checked, because the key the server already accepts is a second identity, and that the installed key could not be verified for the same reason. Both are expected here and are not findings.
 - To play a hostile destination, replace `ssh` with a script earlier in `PATH` that prints what a server could, or run a modified sshd; the command trusts neither.
 
 ## How you rate severity
