@@ -18,9 +18,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssh-client 
 COPY . /src
 WORKDIR /src
 
+# The build and the tests run as an ordinary user: root ignores file modes, so tests that rely on them fail.
+RUN useradd --create-home --shell /bin/sh builder && chown -R builder:builder /src
+USER builder
+
 # Debug build with debug info; the binary is /src/target/debug/ssh-copy-id.
-RUN cargo build --locked && cargo test --locked --no-run
+RUN CARGO_HOME=/home/builder/.cargo cargo build --locked \
+    && CARGO_HOME=/home/builder/.cargo cargo test --locked --no-run
 
 # The tests that need a Docker host are ignored by default and do not run here. A failing test does not
-# fail the image: see threat_model.md for the ones expected to fail while running as root.
-RUN cargo test --locked || echo "WARNING: cargo test reported failures"
+# fail the image.
+RUN CARGO_HOME=/home/builder/.cargo cargo test --locked --no-fail-fast \
+    || echo "WARNING: cargo test reported failures"
+
+USER root
