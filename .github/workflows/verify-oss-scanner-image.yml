@@ -30,6 +30,26 @@ jobs:
         run: |
           docker run --rm --network none oss-image cargo test --locked > tests.log 2>&1 || true
           grep -E '^test result|^test .*FAILED|^failures:|Running|Doc-tests' tests.log
+      - name: Debug why the account cannot run its shell
+        continue-on-error: true
+        shell: bash
+        run: |
+          cat > debug.sh <<'SH'
+          set +e
+          ls -ld / /bin /usr /usr/bin /bin/sh /home /home/keyuser /src /root
+          namei -l /bin/sh
+          getent passwd keyuser
+          getent shadow keyuser | cut -c1-12
+          su -s /bin/sh keyuser -c 'id; echo su-ok'
+          install -d -m 700 ~/.ssh
+          ssh-keygen -q -t ed25519 -N '' -f /tmp/control
+          install -d -m 700 -o keyuser -g keyuser /home/keyuser/.ssh
+          install -m 600 -o keyuser -g keyuser /tmp/control.pub /home/keyuser/.ssh/authorized_keys
+          /usr/sbin/sshd -p 2222 -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -E /tmp/sshd.log -o LogLevel=DEBUG3
+          ssh -v -p 2222 -i /tmp/control -o IdentitiesOnly=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no keyuser@127.0.0.1 id 2>&1 | tail -n 12
+          echo ---- sshd.log; tail -n 25 /tmp/sshd.log
+          SH
+          docker run --rm -i --network none oss-image bash < debug.sh
       - name: Run the commands of the threat model with no network
         shell: bash
         run: |
