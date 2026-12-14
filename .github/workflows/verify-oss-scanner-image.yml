@@ -23,7 +23,7 @@ jobs:
           start=$(date +%s)
           docker build --progress=plain -t oss-image -f .oss-scanner/Dockerfile . > build.log 2>&1 || { tail -n 80 build.log; exit 1; }
           echo "build seconds: $(( $(date +%s) - start ))"
-          grep -E '^test result|^test .*FAILED|^failures:|WARNING' build.log || true
+          grep -E 'test result:|test .*FAILED|^failures:|[0-9] WARNING' build.log | cut -c1-160 || true
           docker images oss-image --format 'image size: {{.Size}}'
       - name: Run the commands of the threat model with no network
         shell: bash
