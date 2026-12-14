@@ -1560,4 +1560,18 @@ mod tests {
         );
         assert!(!stderr.contains("not found"), "{stderr}");
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn s56_dropping_a_home_leaves_the_file_its_link_points_to() {
+        use std::os::unix::fs::PermissionsExt;
+        let outside = Home::new();
+        let target = outside.file("target");
+        fs::write(&target, "x").unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+        let home = Home::new();
+        std::os::unix::fs::symlink(&target, home.file("link")).unwrap();
+        drop(home);
+        assert_eq!(mode_of(target), 0o644);
+    }
 }
