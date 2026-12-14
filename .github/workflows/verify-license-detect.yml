@@ -1,6 +1,6 @@
 name: Verify license detection
 
-# Runs on this branch only. Runs licensee, the detector GitHub uses, on the license files of main and of the next commit.
+# Runs on this branch only. Runs licensee, the detector GitHub uses, on the license files of the split, of the split with a short LICENSE, and of two public repositories whose GitHub API answer is known.
 on:
   push:
     branches: [verify/license-detect]
@@ -16,18 +16,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 3
-      - name: Detect the license before and after
+          fetch-depth: 0
+      - name: Detect the license in each layout
         shell: bash
         run: |
-          git log --oneline -3
-          mkdir -p before after
-          git show HEAD~2:LICENSE > before/LICENSE
-          cp LICENSE-MIT LICENSE-APACHE after/
+          git fetch --no-tags origin docs/license-files:split
+          mkdir -p split short
+          git show split:LICENSE-MIT > split/LICENSE-MIT
+          git show split:LICENSE-APACHE > split/LICENSE-APACHE
+          cp split/* short/
+          printf 'ssh-copy-id is licensed under either of\n\n  * MIT License (LICENSE-MIT)\n  * Apache License, Version 2.0 (LICENSE-APACHE)\n\nat your option.\n' > short/LICENSE
+          for r in serde-rs/serde dtolnay/anyhow; do git clone -q --depth 1 https://github.com/$r.git ref-${r#*/}; done
           cat > run.sh <<'SH'
           apt-get update -qq && apt-get install -y -qq cmake pkg-config libssl-dev > /dev/null
           gem install licensee --no-document -q > /dev/null
-          licensee version
-          for d in before after; do echo "=== $d"; licensee detect "/w/$d"; done
+          for d in split short ref-serde ref-anyhow; do echo "=== $d"; licensee detect "/w/$d"; done
           SH
           docker run --rm -v "$PWD":/w ruby:3.3-bookworm sh /w/run.sh
