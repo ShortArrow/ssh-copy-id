@@ -1,0 +1,33 @@
+name: Verify license detection
+
+# Runs on this branch only. Runs licensee, the detector GitHub uses, on the license files of main and of the next commit.
+on:
+  push:
+    branches: [verify/license-detect]
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Detect the license before and after
+        shell: bash
+        run: |
+          git log --oneline -3
+          mkdir -p before after
+          git show HEAD~2:LICENSE > before/LICENSE
+          cp LICENSE-MIT LICENSE-APACHE after/
+          cat > run.sh <<'SH'
+          apt-get update -qq && apt-get install -y -qq cmake pkg-config libssl-dev > /dev/null
+          gem install licensee --no-document -q > /dev/null
+          licensee version
+          for d in before after; do echo "=== $d"; licensee detect "/w/$d"; done
+          SH
+          docker run --rm -v "$PWD":/w ruby:3.3-bookworm sh /w/run.sh
