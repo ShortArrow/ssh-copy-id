@@ -1,0 +1,51 @@
+name: Verify the test home cleanup
+
+# Runs on this branch only. The commit before the last two holds the test, the one after it the fix.
+on:
+  push:
+    branches: [verify/home-drop]
+
+permissions:
+  contents: read
+
+jobs:
+  home-drop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: The test alone, as an ordinary user, fails
+        shell: bash
+        run: |
+          git log --oneline -4
+          git checkout HEAD~2 -- src/remote_script.rs
+          if cargo test --locked --lib s56 2>&1 | tee red.log | tail -n 15; then echo "UNEXPECTED: the test passed"; exit 1; fi
+          grep -q 's56_dropping_a_home_leaves_the_file_its_link_points_to ... FAILED' red.log
+      - name: The test with the fix, as an ordinary user, passes
+        shell: bash
+        run: |
+          git checkout HEAD~1 -- src/remote_script.rs
+          cargo test --locked --lib s56 2>&1 | tail -n 8
+      - name: Root, without the fix, changes a system tool
+        shell: bash
+        run: |
+          git checkout HEAD~2 -- src/remote_script.rs
+          docker run --rm -v "$PWD":/src -w /src -e CARGO_TARGET_DIR=/tmp/t rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 sh -c '
+            echo "dash before: $(stat -c %a /usr/bin/dash)"
+            cargo test --locked --lib --no-fail-fast 2>&1 | grep -E "^test .*FAILED|^test result"
+            echo "dash after: $(stat -c %a /usr/bin/dash)"'
+      - name: Root, with the fix, leaves it
+        shell: bash
+        run: |
+          git checkout HEAD~1 -- src/remote_script.rs
+          docker run --rm -v "$PWD":/src -w /src -e CARGO_TARGET_DIR=/tmp/t2 rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 sh -c '
+            echo "dash before: $(stat -c %a /usr/bin/dash)"
+            cargo test --locked --lib --no-fail-fast 2>&1 | grep -E "^test .*FAILED|^test result"
+            echo "dash after: $(stat -c %a /usr/bin/dash)"'
