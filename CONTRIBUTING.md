@@ -199,7 +199,9 @@ pipeline at the version `main` already carries and never publishes to crates.io.
    hand, and a manifest copied from the previous version keeps that version's
    `LicenseUrl`: set it to a file of the new tag that exists, such as
    `https://github.com/ShortArrow/ssh-copy-id/blob/vX.Y.Z/LICENSE-MIT`, not to
-   `LICENSE`, which the repository no longer has.
+   `LICENSE`, which the repository no longer has. Set `PrivacyUrl` to
+   `https://github.com/ShortArrow/ssh-copy-id/blob/vX.Y.Z/docs/privacy.md`, the
+   page at the new tag.
 
 Publishing uses crates.io trusted publishing: the crate's settings on crates.io
 name the repository `ShortArrow/ssh-copy-id` and the workflow `release.yml`, so
