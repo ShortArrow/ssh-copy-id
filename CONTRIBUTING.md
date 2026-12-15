@@ -195,6 +195,11 @@ pipeline at the version `main` already carries and never publishes to crates.io.
    until the owner approves it on the run page; approve it after the GitHub
    release looks right.
 8. Check the release page and `https://crates.io/crates/ssh-copy-id`.
+9. Publish the winget manifest for `ShortArrow.ssh-copy-id`. It is written by
+   hand, and a manifest copied from the previous version keeps that version's
+   `LicenseUrl`: set it to a file of the new tag that exists, such as
+   `https://github.com/ShortArrow/ssh-copy-id/blob/vX.Y.Z/LICENSE-MIT`, not to
+   `LICENSE`, which the repository no longer has.
 
 Publishing uses crates.io trusted publishing: the crate's settings on crates.io
 name the repository `ShortArrow/ssh-copy-id` and the workflow `release.yml`, so
