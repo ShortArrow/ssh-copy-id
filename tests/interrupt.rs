@@ -16,9 +16,11 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 struct Work(PathBuf);
 
 impl Work {
-    fn new() -> Work {
-        let path =
-            std::env::temp_dir().join(format!("ssh-copy-id-interrupt-{}", std::process::id()));
+    fn new(test: &str) -> Work {
+        let path = std::env::temp_dir().join(format!(
+            "ssh-copy-id-interrupt-{}-{test}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(path.join("home/.ssh")).unwrap();
         fs::create_dir_all(path.join("bin")).unwrap();
@@ -109,7 +111,7 @@ fn park_in_ssh(work: &Work) -> Parked {
 
 #[test]
 fn i01_an_interrupt_while_ssh_runs_exits_1_and_removes_the_scratch_directory() {
-    let work = Work::new();
+    let work = Work::new("i01");
     let home = work.0.join("home");
     let mut parked = park_in_ssh(&work);
     signal_group(parked.pgid, "-INT");
@@ -139,7 +141,7 @@ fn i01_an_interrupt_while_ssh_runs_exits_1_and_removes_the_scratch_directory() {
 
 #[test]
 fn i02_a_killed_run_leaves_the_run_directory_and_the_command_directory() {
-    let work = Work::new();
+    let work = Work::new("i02");
     let home = work.0.join("home");
     let mut parked = park_in_ssh(&work);
     signal_group(parked.pgid, "-KILL");
