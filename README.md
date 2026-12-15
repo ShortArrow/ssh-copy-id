@@ -83,9 +83,9 @@ Before writing, one more connection tells a Windows host from any other;
 
 The remaining features follow the [delivery plan](docs/design.md#delivery-plan).
 
-## Privacy
+## Privacy Policy
 
-What ssh-copy-id stores and sends is in [docs/privacy.md](docs/privacy.md).
+What ssh-copy-id stores and sends is in [docs/privacy-policy.md](docs/privacy-policy.md).
 
 ## License
 

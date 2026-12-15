@@ -200,7 +200,7 @@ pipeline at the version `main` already carries and never publishes to crates.io.
    `LicenseUrl`: set it to a file of the new tag that exists, such as
    `https://github.com/ShortArrow/ssh-copy-id/blob/vX.Y.Z/LICENSE-MIT`, not to
    `LICENSE`, which the repository no longer has. Set `PrivacyUrl` to
-   `https://github.com/ShortArrow/ssh-copy-id/blob/vX.Y.Z/docs/privacy.md`, the
+   `https://github.com/ShortArrow/ssh-copy-id/blob/vX.Y.Z/docs/privacy-policy.md`, the
    page at the new tag.
 
 Publishing uses crates.io trusted publishing: the crate's settings on crates.io

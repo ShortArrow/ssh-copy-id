@@ -5,7 +5,7 @@
 | Document | Purpose |
 | --- | --- |
 | [Design](design.md) | The current design in the present tense: scope, decisions with the reasons that still hold, and the delivery plan. Edited in place when the design changes. |
-| [Privacy](privacy.md) | What the tool stores on the local machine, what it sends and where, how long it keeps it, and what stays with the user. |
+| [Privacy Policy](privacy-policy.md) | What the tool stores on the user's PC, what it sends and where, how long it keeps it, and what stays with the user. |
 | [Open questions](open-questions.md) | What is not decided yet, and what will decide each item. |
 | [Differences from upstream](compatibility.md) | Concise comparison tables with stable IDs: `D-xx` for upstream behavior versus project behavior, `O-xx` for Unix-like versus Windows destinations, each linked to the detailed design decision. |
 | [Behavior defined where the standards are silent](definitions.md) | `U-xx` rows: where the SSH and SFTP standards or the OpenSSH documentation leave a behavior undefined and this tool defines it, with the source and a link to the design. |

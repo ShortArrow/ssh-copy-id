@@ -1,4 +1,6 @@
-# Privacy
+# Privacy Policy
+
+The author of ssh-copy-id receives no information about you. This policy states what the tool stores on your PC and where it sends it.
 
 ssh-copy-id has no server, no account, no telemetry and no update check. It runs on your machine and reaches a remote account only through the OpenSSH client, `ssh`, that you already have. It has no dependencies and no network code of its own; the only programs it starts are `ssh` and `ssh-add`.
 
