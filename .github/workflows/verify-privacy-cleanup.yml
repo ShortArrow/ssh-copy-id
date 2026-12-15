@@ -1,0 +1,36 @@
+name: Verify privacy cleanup
+
+# Runs on this branch only. Runs the interrupt tests as they are, and with each of the two removals switched off, to see which removal each test depends on.
+on:
+  push:
+    branches: [verify/privacy-cleanup]
+
+permissions:
+  contents: read
+
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Interrupt tests as they are
+        run: cargo test --locked --test interrupt 2>&1 | grep -E '^test |test result'
+      - name: With the run directory's removal switched off
+        run: |
+          sed -i 's|(self.remove)(&self.path);|let _ = \&self.remove;|' src/app.rs
+          git diff --stat
+          cargo test --locked --test interrupt 2>&1 | grep -E '^test |test result' || true
+          git checkout src/app.rs
+      - name: With the command directory's removal switched off
+        run: |
+          sed -i 's|platform::remove_scratch_dir(&self.path);|let _ = \&self.path;|' src/ssh_process.rs
+          git diff --stat
+          cargo test --locked --test interrupt 2>&1 | grep -E '^test |test result' || true
+          git checkout src/ssh_process.rs
