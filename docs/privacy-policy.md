@@ -1,8 +1,14 @@
 # Privacy Policy
 
+Effective 2026-12-15. Last updated 2026-12-15.
+
 The author of ssh-copy-id receives no information about you. This policy states what the tool stores on your PC and where it sends it.
 
 ssh-copy-id has no server, no account, no telemetry and no update check. It runs on your machine and reaches a remote account only through the OpenSSH client, `ssh`, that you already have. It has no dependencies and no network code of its own; the only programs it starts are `ssh` and `ssh-add`.
+
+## Which versions this covers
+
+Version 0.1.3 and every later version.
 
 ## What it stores on your machine
 
@@ -41,6 +47,10 @@ A key it installs stays in the remote `authorized_keys` until you delete its lin
 - Name a destination you trust, and install only keys you mean to give that account, comment included.
 - Keep what `-n` and `-x` print, and what you redirect it to, as private as the host names and paths in it need.
 - The `ssh` options you pass with `-o` and `-F` decide how the connection behaves, including proxies, `known_hosts` and logging; those are `ssh`'s, not ssh-copy-id's.
+
+## Where you get it
+
+The terms of crates.io, GitHub (for the releases) and winget may let them record that you downloaded ssh-copy-id; none of that reaches its author.
 
 ## Reporting a problem
 
