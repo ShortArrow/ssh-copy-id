@@ -12,16 +12,16 @@ Version 0.1.3 and every later version.
 
 ## What it stores on your machine
 
-For each run it creates two kinds of directory inside `.ssh` in your home directory (`%USERPROFILE%` on Windows), each named `ssh-copy-id.` followed by ten hexadecimal digits:
+For each run it creates two kinds of directory inside `.ssh` in your home directory (`%USERPROFILE%` on Windows). Both kinds are named `ssh-copy-id.` followed by ten hexadecimal digits:
 
 | Directory | Holds |
 | --- | --- |
-| One for the run | `ssh`'s verbose log of each login test (`check-N.log`, `verify-N.log`), which can name the account, the host and the fingerprints of the keys offered, and, when the keys come from the agent, one `agent-key-N.pub` per public key line |
-| One for each `ssh` or `ssh-add` command | Its standard input (the public key lines and the `-t` path sent), its standard output and its standard error |
+| Run directory (one per run) | `ssh`'s verbose log of each login test (`check-N.log`, `verify-N.log`). A log can name the account, the host and the fingerprints of the keys offered. When the keys come from the agent, it also holds one `agent-key-N.pub` per public key line. |
+| Command directory (one per `ssh` or `ssh-add` command) | The command's standard input (the public key lines and the `-t` path sent), its standard output and its standard error. |
 
-On Unix-like systems only you can enter them. On Windows they inherit the access list of `.ssh`. Nothing else is written locally: no settings, cache, history or log file, and your key files are only read. `ssh` itself may update `known_hosts` and other files as your `ssh` configuration says.
+On Unix-like systems, only your user account can enter these directories. On Windows they inherit the access list of `.ssh`. Nothing else is written locally: no settings, cache, history or log file. Your key files are only read. `ssh` itself may update `known_hosts` and other files as your `ssh` configuration says.
 
-Your private key is used only by `ssh`, to prove the login is yours. A key file that holds private key material is refused before anything is sent, with `-f` too.
+Your private key is used only by `ssh`, to prove the login is yours. A key file that holds private key material is refused before anything is sent. This also applies when `-f` is given.
 
 ## What it shows
 
@@ -31,21 +31,21 @@ It prints the outcome of each key and a suggested login command. `-n` prints the
 
 Only through `ssh`, only to the destination you name:
 
-- the public key lines, each with its comment, which is often `user@host`, and the `-t` path if you give one;
-- the commands that test whether a key is already installed, tell a Windows destination from another, and append the keys to `authorized_keys`.
+- the public key lines, each including its comment (often `user@host`), and the `-t` path if you give one;
+- the commands that test whether a key is already installed, determine whether the destination is Windows, and append the keys to `authorized_keys`.
 
-The one remote file it writes is that account's `authorized_keys`; on a Windows administrator account it is `administrators_authorized_keys`. On a Unix-like destination, missing parent directories of a `-t` path are created. Passwords and passphrases are asked by `ssh` on your terminal, or by the program `SSH_ASKPASS` names; ssh-copy-id never reads them.
+The one remote file it writes is that account's `authorized_keys`; on a Windows administrator account it is `administrators_authorized_keys`. On a Unix-like destination, missing parent directories of a `-t` path are created. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
 
 ## Retention and deletion
 
-When a run ends, by success or error, or on a Unix-like system by Ctrl-C, it removes its directories. If the process is killed, as by `kill -9` or a power loss, they stay, with the public keys and logs inside; so can a directory it could not remove. Delete the `ssh-copy-id.*` directories in `.ssh` to remove them.
+When a run ends in success or in error, it removes its directories. On a Unix-like system it also removes them on Ctrl-C. If the process is killed, for example by `kill -9` or a power loss, the directories stay, with the public keys and logs inside. A directory it could not remove stays too. Delete the `ssh-copy-id.*` directories in `.ssh` to remove them.
 
 A key it installs stays in the remote `authorized_keys` until you delete its line; ssh-copy-id does not remove keys.
 
 ## Your responsibility
 
 - Name a destination you trust, and install only keys you mean to give that account, comment included.
-- Keep what `-n` and `-x` print, and what you redirect it to, as private as the host names and paths in it need.
+- Keep the output of `-n` and `-x`, and any file you redirect it to, as private as the host names and paths in it need.
 - The `ssh` options you pass with `-o` and `-F` decide how the connection behaves, including proxies, `known_hosts` and logging; those are `ssh`'s, not ssh-copy-id's.
 
 ## Where you get it
@@ -54,4 +54,4 @@ The terms of crates.io, GitHub (for the releases) and winget may let them record
 
 ## Reporting a problem
 
-A way this page is wrong, or a case where data goes elsewhere than it says, is reported as described in [SECURITY.md](../.github/SECURITY.md).
+Report an error in this page, or a case where data goes elsewhere than it says, as described in [SECURITY.md](../.github/SECURITY.md).
