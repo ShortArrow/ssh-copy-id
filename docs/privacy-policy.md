@@ -13,7 +13,7 @@ For each run it creates two kinds of directory inside `.ssh` in your home direct
 | One for the run | `ssh`'s verbose log of each login test (`check-N.log`, `verify-N.log`), which can name the account, the host and the fingerprints of the keys offered, and, when the keys come from the agent, one `agent-key-N.pub` per public key line |
 | One for each `ssh` or `ssh-add` command | Its standard input (the public key lines and the `-t` path sent), its standard output and its standard error |
 
-On Unix-like systems only you can enter them. On Windows they get the permissions of `.ssh`. Nothing else is written locally: no settings, cache, history or log file, and your key files are only read. `ssh` itself may update `known_hosts` and other files as your `ssh` configuration says.
+On Unix-like systems only you can enter them. On Windows they inherit the access list of `.ssh`. Nothing else is written locally: no settings, cache, history or log file, and your key files are only read. `ssh` itself may update `known_hosts` and other files as your `ssh` configuration says.
 
 Your private key is used only by `ssh`, to prove the login is yours. A key file that holds private key material is refused before anything is sent, with `-f` too.
 
@@ -32,7 +32,7 @@ The one remote file it writes is that account's `authorized_keys`; on a Windows 
 
 ## Retention and deletion
 
-When a run ends, by success, error or Ctrl-C, it removes its directories. If the process is killed, as by closing the console window, `kill -9` or a power loss, they stay, with the public keys and logs inside; so can a directory it could not remove. Delete the `ssh-copy-id.*` directories in `.ssh` to remove them.
+When a run ends, by success or error, or on a Unix-like system by Ctrl-C, it removes its directories. If the process is killed, as by `kill -9` or a power loss, they stay, with the public keys and logs inside; so can a directory it could not remove. Delete the `ssh-copy-id.*` directories in `.ssh` to remove them.
 
 A key it installs stays in the remote `authorized_keys` until you delete its line; ssh-copy-id does not remove keys.
 
