@@ -690,4 +690,20 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn p44_a_later_port_replaces_an_earlier_one() {
+        let parsed = parse_plain(&args(&["-p", "22", "-p2222", "h"])).unwrap();
+        assert_eq!(parsed.port.as_deref(), Some("2222"));
+    }
+
+    #[test]
+    fn p45_a_lone_dash_ends_the_options_and_is_the_destination() {
+        let parsed = parse_plain(&args(&["-"])).unwrap();
+        assert_eq!(parsed.destination, "-");
+        assert_eq!(
+            parse_plain(&args(&["-", "h"])),
+            Err(ArgsError::TooManyArguments(args(&["h"])))
+        );
+    }
 }
