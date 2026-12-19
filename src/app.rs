@@ -1678,6 +1678,17 @@ mod tests {
     }
 
     #[test]
+    fn a78_install_exit_255_with_the_prefix_inside_a_line_is_not_a_report() {
+        let run = execute(
+            FakeSsh::new()
+                .probe(255, DENIED)
+                .installs_with(255, "banner: ssh-copy-id: is not allowed here\n"),
+        );
+        assert_eq!(run.status, 1);
+        assert!(run.err.contains("nothing was written"), "{}", run.err);
+    }
+
+    #[test]
     fn a24_verification_probe_also_disables_forwarding() {
         let run = execute(
             FakeSsh::new()
@@ -1924,6 +1935,17 @@ mod tests {
         let (args, _, _) = run.ssh.call("config");
         assert!(
             args.windows(2).any(|w| w[0] == "-i" && w[1] == "C:/k/id"),
+            "{args:?}"
+        );
+    }
+
+    #[test]
+    fn a77_the_configuration_query_asks_for_the_named_identities_only() {
+        let run = execute(FakeSsh::new().probe(0, ACCEPTED));
+        let (args, _, _) = run.ssh.call("config");
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "-o" && w[1] == "IdentitiesOnly=yes"),
             "{args:?}"
         );
     }
