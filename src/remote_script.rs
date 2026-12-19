@@ -370,12 +370,17 @@ mod tests {
         }
     }
 
+    /// `root` and everything under it that is not a link: setting the mode of a
+    /// link sets that of the file it points at, such as the tools in
+    /// `with_tools_hidden`.
     #[cfg(unix)]
     fn walk(root: &std::path::Path) -> Vec<PathBuf> {
         let mut found = vec![root.to_path_buf()];
         if let Ok(entries) = fs::read_dir(root) {
             for entry in entries.flatten() {
-                found.extend(walk(&entry.path()));
+                if !entry.file_type().is_ok_and(|kind| kind.is_symlink()) {
+                    found.extend(walk(&entry.path()));
+                }
             }
         }
         found
@@ -1559,5 +1564,19 @@ mod tests {
             after.len()
         );
         assert!(!stderr.contains("not found"), "{stderr}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn s56_dropping_a_home_leaves_the_file_its_link_points_to() {
+        use std::os::unix::fs::PermissionsExt;
+        let outside = Home::new();
+        let target = outside.file("target");
+        fs::write(&target, "x").unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+        let home = Home::new();
+        std::os::unix::fs::symlink(&target, home.file("link")).unwrap();
+        drop(home);
+        assert_eq!(mode_of(target), 0o644);
     }
 }
