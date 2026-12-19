@@ -308,6 +308,36 @@ mod tests {
         std::fs::remove_dir_all(&parent).unwrap();
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn p14_a_scratch_directory_gets_the_access_list_of_its_parent() {
+        let parent = scratch("p14");
+        let dir = create_scratch_dir(&parent).unwrap();
+        assert_eq!(access_entries(&dir), access_entries(&parent));
+        std::fs::remove_dir_all(&parent).unwrap();
+    }
+
+    /// The entries of `icacls path`, sorted, without the path or the mark of
+    /// an inherited entry, so that a directory and its child compare equal
+    /// when the child holds what it inherited.
+    #[cfg(windows)]
+    fn access_entries(path: &Path) -> Vec<String> {
+        let output = std::process::Command::new("icacls.exe")
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let text = String::from_utf8_lossy(&output.stdout).replace(&path.display().to_string(), "");
+        let mut entries: Vec<String> = text
+            .lines()
+            .filter(|line| line.contains(":("))
+            .map(|line| line.trim().replace("(I)", ""))
+            .collect();
+        entries.sort();
+        assert!(!entries.is_empty(), "{text}");
+        entries
+    }
+
     #[test]
     fn p10_a_claimed_interrupt_is_recorded() {
         assert!(!interrupted());
