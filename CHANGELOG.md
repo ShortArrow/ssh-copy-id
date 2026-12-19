@@ -8,6 +8,16 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ## [Unreleased]
 
+### Changed
+
+- The license texts are two files, `LICENSE-MIT` and `LICENSE-APACHE`, in place
+  of one `LICENSE` that held both, so that GitHub detects the license. The
+  Apache-2.0 text is now the official one: the old copy lacked "reasonable and
+  customary use in" in section 6 and said "Support" where the official text
+  says "Additional Liability" in the title and the last sentence of section 9.
+  The crate and the release archive carry both files. The license stays
+  `MIT OR Apache-2.0`.
+
 ## [0.1.3] - 2026-12-05
 
 ### Changed
