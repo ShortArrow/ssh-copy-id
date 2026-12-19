@@ -8,6 +8,6 @@ repository = "https://github.com/ShortArrow/ssh-copy-id"
 readme = "README.md"
 keywords = ["ssh", "ssh-copy-id", "openssh", "windows", "cli"]
 categories = ["command-line-utilities"]
-include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/CHANGELOG.md"]
 
 [dependencies]
