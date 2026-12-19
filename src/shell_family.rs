@@ -89,6 +89,7 @@ mod tests {
         for stdout in [
             &b"ssh-copy-id-probe:%OS%:C:/Users/x\r\n"[..],
             b"ssh-copy-id-probe:%OS%:C\r\n",
+            b"ssh-copy-id-probe:%OS%:1:\\x\r\n",
             b"ssh-copy-id-probe:Windows_NT:bash\r\n",
             b"ssh-copy-id-probe:%OS%:/bin/sh/\n",
             b"ssh-copy-id-probe:\n",
