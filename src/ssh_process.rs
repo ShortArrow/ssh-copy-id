@@ -246,3 +246,69 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    /// A new directory for one test's stream files.
+    fn stream_parent(name: &str) -> PathBuf {
+        let parent = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+        fs::create_dir(&parent).unwrap();
+        parent
+    }
+
+    fn cmd(parent: &Path, script: &str, capture_stderr: bool) -> SshOutput {
+        SystemSsh::with_program("cmd")
+            .streams_in(parent)
+            .run(
+                &["/d".to_string(), "/c".to_string(), script.to_string()],
+                b"",
+                capture_stderr,
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn r08_captured_streams_and_status_are_returned() {
+        let parent = stream_parent("r08");
+        let output = cmd(&parent, "echo out& echo err>&2& exit /b 3", true);
+        fs::remove_dir(&parent).unwrap();
+        assert_eq!(output.status, Some(3));
+        assert_eq!(output.stdout, b"out\r\n");
+        assert_eq!(output.stderr, b"err\r\n");
+    }
+
+    #[test]
+    fn r09_uncaptured_stderr_is_not_returned() {
+        let parent = stream_parent("r09");
+        let output = cmd(&parent, "echo out& echo err>&2", false);
+        fs::remove_dir(&parent).unwrap();
+        assert_eq!(output.status, Some(0));
+        assert_eq!(output.stdout, b"out\r\n");
+        assert_eq!(output.stderr, b"");
+    }
+
+    #[test]
+    fn r10_stdin_carries_the_given_bytes() {
+        let parent = stream_parent("r10");
+        let output = SystemSsh::with_program("findstr")
+            .streams_in(&parent)
+            .run(&["key".to_string()], b"key 1\r\nkey 2\r\n", true)
+            .unwrap();
+        fs::remove_dir(&parent).unwrap();
+        assert_eq!(output.stdout, b"key 1\r\nkey 2\r\n");
+    }
+
+    #[test]
+    fn r11_a_program_that_cannot_start_leaves_no_stream_files() {
+        let parent = stream_parent("r11");
+        let started = SystemSsh::with_program("ssh-copy-id-no-such-program")
+            .streams_in(&parent)
+            .run(&[], b"", true);
+        let left = fs::read_dir(&parent).unwrap().count();
+        fs::remove_dir_all(&parent).unwrap();
+        assert!(started.is_err());
+        assert_eq!(left, 0);
+    }
+}
