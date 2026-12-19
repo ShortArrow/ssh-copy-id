@@ -83,6 +83,10 @@ Before writing, one more connection tells a Windows host from any other;
 
 The remaining features follow the [delivery plan](docs/design.md#delivery-plan).
 
+## Privacy Policy
+
+What ssh-copy-id stores and sends is in [docs/privacy-policy.md](docs/privacy-policy.md).
+
 ## License
 
 MIT OR Apache-2.0, at your option; see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
