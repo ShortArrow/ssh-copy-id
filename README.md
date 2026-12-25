@@ -54,13 +54,13 @@ ssh-copy-id user@host
 
 For a member of a Windows host's Administrators group, the keys go to the
 shared `administrators_authorized_keys` under `%ProgramData%\ssh`, which sshd reads
-for every administrator account of that host under its default configuration;
-the command says so before writing. A host whose `sshd_config` has
+for every administrator account of that host under its default configuration.
+The command says so before writing. A host whose `sshd_config` has
 administrators use their own profile's `authorized_keys` instead does not read
-that file, and the run reports the key rejected; there, name the profile's file
-with `-t .ssh\authorized_keys`. On a Windows destination a relative `-t` path is
-relative to the profile, and a key file the run creates allows only the
-account, SYSTEM, and Administrators.
+that file, and the run reports the key rejected. For such a host, name the
+profile's file with `-t .ssh\authorized_keys`. On a Windows destination a
+relative `-t` path is relative to the profile. A key file the run creates
+allows only the account, SYSTEM, and Administrators.
 
 The client's shell can change a `-t` path before the command sees it. Git Bash
 drops the backslashes of an unquoted Windows path, so put it in single quotes or

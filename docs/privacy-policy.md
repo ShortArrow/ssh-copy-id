@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective 2026-12-19. Last updated 2026-12-19.
+Effective 2026-12-19. Last updated 2026-12-25.
 
 The author of ssh-copy-id receives no information about you. This policy states what the tool stores on your PC and where it sends it.
 
@@ -32,15 +32,15 @@ It prints the outcome of each key and a suggested login command. `-n` prints the
 Only through `ssh`, only to the destination you name:
 
 - the public key lines, each including its comment (often `user@host`), and the `-t` path if you give one;
-- the commands that test whether a key is already installed, determine whether the destination is Windows, and append the keys to `authorized_keys`.
+- the commands that test whether a key is already installed, determine whether the destination is Windows, and append the keys to the remote key file.
 
-The one remote file it writes is that account's `authorized_keys`; on a Windows administrator account it is `administrators_authorized_keys`. On a Unix-like destination, missing parent directories of a `-t` path are created. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
+The one remote file it writes is that account's `authorized_keys`, or the file `-t` names; on a Windows administrator account it is `administrators_authorized_keys`. On a Unix-like destination, missing parent directories of a `-t` path are created. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
 
 ## Retention and deletion
 
 When a run ends in success or in error, it removes its directories. On a Unix-like system it also removes them on Ctrl-C. If the process is killed, for example by `kill -9` or a power loss, the directories stay, with the public keys and logs inside. A directory it could not remove stays too. Delete the `ssh-copy-id.*` directories in `.ssh` to remove them.
 
-A key it installs stays in the remote `authorized_keys` until you delete its line; ssh-copy-id does not remove keys.
+A key it installs stays in the remote key file until you delete its line; ssh-copy-id does not remove keys.
 
 ## Your responsibility
 
