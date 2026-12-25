@@ -17,7 +17,7 @@ pub fn windows_install_command() -> String {
 }
 
 /// The stdin of [`windows_install_command`]: the installation script, a NUL
-/// byte, then `text`, the key lines, which hold no NUL.
+/// byte, `text`, the key lines, which hold no NUL, and a second NUL byte.
 ///
 /// The script appends the key lines to `.ssh\authorized_keys` under the
 /// profile directory and prints the result lines that
