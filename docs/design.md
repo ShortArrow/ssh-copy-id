@@ -1005,7 +1005,7 @@ The threat, from who supplies the destination:
   shared file. That needs a specific setup, so the likelihood is low. These
   paths are reasoned, not observed.
 - When one does, the proxy command runs as the operator, on the machine that
-  holds the private keys being installed, the agent, and access to every host
+  holds the private keys for the public keys being installed, the agent, and access to every host
   the operator reaches.
 
 The forces are parity with upstream's arguments, which `-x` shows, against that
