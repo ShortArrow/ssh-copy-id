@@ -1106,4 +1106,19 @@ identityfile ~/.ssh/agent_key
             b"\r\n# c\r\nssh-ed25519-cert-v01@openssh.com AAAA\r\n"
         ));
     }
+
+    #[test]
+    fn c14_a_configured_certificate_that_is_absent_is_not_a_candidate() {
+        let config = format!("identityfile {SELECTED}\ncertificatefile ~/.ssh/c-cert.pub\n");
+        assert!(
+            other_candidates_matching(
+                &config,
+                SELECTED,
+                Path::new("/h"),
+                &exists_none,
+                &textually_equal
+            )
+            .is_empty()
+        );
+    }
 }
