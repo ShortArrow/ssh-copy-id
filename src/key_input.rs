@@ -429,6 +429,14 @@ mod tests {
     }
 
     #[test]
+    fn a37_plus_and_slash_are_base64_characters() {
+        for data in ["AAAA+BBB", "AAAA/BBB", "AAAA+/BBB=="] {
+            let given = format!("ssh-ed25519 {data} c\n").into_bytes();
+            assert_eq!(count(prepare(&given)), Ok(1), "{data}");
+        }
+    }
+
+    #[test]
     fn a29_line_is_trimmed_and_trailing_blank_lines_are_dropped() {
         let given = input("  ssh-ed25519 {K} me  \n\n\t\n");
         assert_eq!(prepare(&given), ok("ssh-ed25519 {K} me\n", 1));
