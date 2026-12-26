@@ -742,6 +742,16 @@ ssh: {fragment}
     }
 
     #[test]
+    fn k36_of_two_failure_lines_the_last_is_named() {
+        let log = "ssh: connect to host a port 22: Connection refused\n\
+                   ssh: connect to host b port 22: Connection timed out\n";
+        assert_eq!(
+            failure(classify(Some(255), log, "", &[])).as_deref(),
+            Some("ssh: connect to host b port 22: Connection timed out")
+        );
+    }
+
+    #[test]
     fn k26_ssh_s_messages_are_relayed_in_order_with_their_carriage_returns() {
         let log = "@@@@\r\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\r\n\
                    The fingerprint for the ED25519 key sent by the remote host is\n\
