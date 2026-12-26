@@ -59,7 +59,7 @@ fn w03_a_percent_in_the_key_path_reaches_ssh_as_given() {
 }
 
 #[test]
-fn w04_a_key_path_without_percent_fails_only_on_the_closed_port() {
+fn w04_a_key_path_without_percent_raises_no_key_check_error() {
     let stderr = stderr_with_key_in("keys", "plain");
     assert!(
         !stderr.contains("could not tell whether the key"),

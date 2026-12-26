@@ -1329,7 +1329,7 @@ mod tests {
     }
 
     #[test]
-    fn a05_partial_write_exits_1() {
+    fn a05_partial_summary_with_more_keys_than_sent_exits_1() {
         let partial = "ssh-copy-id: key=1 result=added path=.ssh/authorized_keys\nssh-copy-id: key=2 result=failed path=.ssh/authorized_keys\nssh-copy-id: result=partial added=1\n";
         let run = execute(FakeSsh::new().probe(255, DENIED).installs(partial));
         assert_eq!(run.status, 1);
