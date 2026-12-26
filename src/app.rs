@@ -1285,12 +1285,7 @@ mod tests {
 
     #[test]
     fn a02_missing_key_is_installed_and_verified() {
-        let run = execute(
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute(installs_and_verifies());
         assert_eq!(run.status, 0, "{}", run.err);
         assert_eq!(
             run.ssh.kinds(),
@@ -1334,7 +1329,7 @@ mod tests {
     }
 
     #[test]
-    fn a05_partial_write_exits_1() {
+    fn a05_partial_summary_with_more_keys_than_sent_exits_1() {
         let partial = "ssh-copy-id: key=1 result=added path=.ssh/authorized_keys\nssh-copy-id: key=2 result=failed path=.ssh/authorized_keys\nssh-copy-id: result=partial added=1\n";
         let run = execute(FakeSsh::new().probe(255, DENIED).installs(partial));
         assert_eq!(run.status, 1);
@@ -1513,16 +1508,7 @@ mod tests {
     fn a72_a_destination_starting_with_a_dash_reaches_ssh_after_double_dash() {
         let mut invocation = invocation();
         invocation.destination = "-oProxyCommand=calc".into();
-        let run = execute_with(
-            &invocation,
-            files(),
-            false,
-            false,
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute_with(&invocation, files(), false, false, installs_and_verifies());
         assert_eq!(
             run.ssh.kinds(),
             ["version", "config", "probe", "family", "install", "probe"]
@@ -1608,16 +1594,7 @@ mod tests {
             SshOption::Option("User=x".into()),
             SshOption::Config("cfg".into()),
         ];
-        let run = execute_with(
-            &invocation,
-            files(),
-            false,
-            false,
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute_with(&invocation, files(), false, false, installs_and_verifies());
         let (args, _, _) = run.ssh.call("install");
         let expected: Vec<String> = [
             "-o",
@@ -1679,12 +1656,7 @@ mod tests {
 
     #[test]
     fn a24_verification_probe_also_disables_forwarding() {
-        let run = execute(
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute(installs_and_verifies());
         let probes: Vec<&Vec<String>> = run
             .ssh
             .calls
@@ -1704,16 +1676,7 @@ mod tests {
         let mut files = files();
         let text = format!("# laptop\n\n{KEY}\n");
         files.insert(PathBuf::from("C:/k/id.pub"), text.clone().into_bytes());
-        let run = execute_with(
-            &invocation(),
-            files,
-            true,
-            false,
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute_with(&invocation(), files, true, false, installs_and_verifies());
         assert_eq!(run.status, 0, "{}", run.err);
         let (_, stdin, _) = run.ssh.call("install");
         assert_eq!(stdin, &text.into_bytes());
@@ -1777,12 +1740,7 @@ mod tests {
 
     #[test]
     fn a30_each_probe_logs_to_its_own_file_in_a_scratch_directory_under_dot_ssh() {
-        let run = execute(
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute(installs_and_verifies());
         assert_eq!(run.status, 0, "{}", run.err);
         assert_eq!(
             *run.ssh.scratch_parents.borrow(),
@@ -1860,12 +1818,7 @@ mod tests {
 
     #[test]
     fn a34_permission_denied_in_the_log_installs_the_key() {
-        let run = execute(
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute(installs_and_verifies());
         assert_eq!(run.status, 0, "{}", run.err);
         assert!(!run.err.contains("could not tell"), "{}", run.err);
     }
@@ -1962,16 +1915,7 @@ mod tests {
     fn a22_login_suggestion_quotes_the_options() {
         let mut invocation = invocation();
         invocation.ssh_options = vec![SshOption::Option("ProxyCommand=echo 'x'".into())];
-        let run = execute_with(
-            &invocation,
-            files(),
-            true,
-            false,
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute_with(&invocation, files(), true, false, installs_and_verifies());
         assert_eq!(run.status, 0, "{}", run.err);
         assert!(
             run.out.contains(r"-o 'ProxyCommand=echo '\''x'\'''"),
@@ -2067,10 +2011,7 @@ mod tests {
 
     #[test]
     fn a47_an_interrupt_during_the_installation_reports_the_add_and_skips_verification() {
-        let mut ssh = FakeSsh::new()
-            .probe(255, DENIED)
-            .installs(INSTALLED)
-            .probe(0, ACCEPTED);
+        let mut ssh = installs_and_verifies();
         ssh.interrupt_during = Some(4);
         let run = execute(ssh);
         assert_eq!(run.status, 1);
@@ -2089,10 +2030,7 @@ mod tests {
 
     #[test]
     fn a48_an_interrupt_during_verification_exits_1() {
-        let mut ssh = FakeSsh::new()
-            .probe(255, DENIED)
-            .installs(INSTALLED)
-            .probe(0, ACCEPTED);
+        let mut ssh = installs_and_verifies();
         ssh.interrupt_during = Some(5);
         let run = execute(ssh);
         assert_eq!(run.status, 1);
@@ -2151,16 +2089,7 @@ mod tests {
             SshOption::Option("User=x".into()),
             SshOption::Config("cfg".into()),
         ];
-        let run = execute_with(
-            &invocation,
-            files(),
-            true,
-            false,
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute_with(&invocation, files(), true, false, installs_and_verifies());
         assert_eq!(run.status, 0, "{}", run.err);
         assert_eq!(
             run.out,
@@ -3359,12 +3288,7 @@ mod tests {
 
     #[test]
     fn t03_without_a_target_the_input_is_the_key_lines_alone() {
-        let run = execute(
-            FakeSsh::new()
-                .probe(255, DENIED)
-                .installs(INSTALLED)
-                .probe(0, ACCEPTED),
-        );
+        let run = execute(installs_and_verifies());
         let (_, stdin, _) = run.ssh.call("install");
         assert_eq!(stdin, &format!("{KEY}\n").into_bytes());
     }
