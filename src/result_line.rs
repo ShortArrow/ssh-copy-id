@@ -462,4 +462,23 @@ ssh-copy-id: result=installed added=1
             );
         }
     }
+
+    #[test]
+    fn b30_decode_rejects_the_letter_after_f() {
+        assert_eq!(decode_path("%4G"), None);
+        assert_eq!(decode_path("%G4"), None);
+    }
+
+    #[test]
+    fn b31_fields_separated_by_a_tab_or_two_spaces_are_unknown() {
+        for separator in ["\t", "  "] {
+            let stdout = format!(
+                "ssh-copy-id: key=1 result=added{separator}path=x\n\
+                 ssh-copy-id: result=installed added=1\n"
+            );
+            let r = parse_report(stdout.as_bytes());
+            assert_eq!(r.outcome, Outcome::Unknown, "{separator:?}");
+            assert!(r.keys.is_empty(), "{separator:?}");
+        }
+    }
 }
