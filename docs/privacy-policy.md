@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective 2026-12-15. Last updated 2026-12-15.
+Effective 2026-12-19. Last updated 2026-12-19.
 
 The author of ssh-copy-id receives no information about you. This policy states what the tool stores on your PC and where it sends it.
 
