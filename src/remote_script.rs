@@ -1642,4 +1642,23 @@ mod tests {
         drop(home);
         assert_eq!(mode_of(target), 0o644);
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn g02_given_ssh_is_a_file_when_installing_then_the_key_fails_and_the_file_is_kept() {
+        let home = Home::new();
+        fs::write(home.file(".ssh"), "not a directory\n").unwrap();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Unchanged,
+                keys: vec![failed(1, b".ssh/authorized_keys")],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh")).unwrap(),
+            "not a directory\n"
+        );
+    }
 }
