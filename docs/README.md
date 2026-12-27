@@ -12,6 +12,7 @@
 | [Adversarial design review](records/design-review.md) | The findings of each review round as they stood that day: counterexamples, upstream behavior, and proposals. The decisions they led to are held by the design, which changes when a decision does; where the review states one, the design is current. |
 | [Prior art](records/prior-art.md) | A dated record of other tools that install keys from or onto Windows, compared on the points the design had to decide, frozen when written. |
 | [Validation plan](validation.md) | The recording policy and the matrix: scenario IDs, the current status of each, and pending coverage. Fixture success is distinct from product conformance. |
+| [User actions](behaviors.md) | What a user can do and what they expect, as Given / When / Then rows, with the tests that pin each row and whether today's behavior differs. |
 | [Validation results](records/validation-results.md) | Dated records of the checks behind the matrix: reproducible commands, observed results, and verification narratives, each frozen when written. |
 
 Reproducible environment instructions: [Linux identity experiment](../tests/prototypes/identity-isolation/README.md)
