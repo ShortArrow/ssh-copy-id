@@ -1668,11 +1668,8 @@ mod tests {
         let home = Home::new();
         fs::create_dir_all(home.file(".ssh")).unwrap();
         fs::write(home.file("elsewhere"), format!("{KEY_B}\n")).unwrap();
-        std::os::unix::fs::symlink(
-            home.file("elsewhere"),
-            home.file(".ssh/authorized_keys"),
-        )
-        .unwrap();
+        std::os::unix::fs::symlink(home.file("elsewhere"), home.file(".ssh/authorized_keys"))
+            .unwrap();
         let (report, _) = home.run(None, &format!("{KEY_A}\n"));
         assert_eq!(
             report,
