@@ -1118,6 +1118,27 @@ identityfile ~/.ssh/agent_key
     }
 
     #[test]
+    fn e06_an_escaped_quote_does_not_end_the_quoted_options() {
+        assert!(is_certificate(
+            b"command=\"a \\\" b\",x ssh-ed25519-cert-v01@openssh.com AAAA\n"
+        ));
+    }
+
+    #[test]
+    fn e07_a_backslash_outside_quotes_does_not_escape_a_quote() {
+        assert!(is_certificate(
+            b"command=x\\\"y z\" ssh-ed25519-cert-v01@openssh.com AAAA\n"
+        ));
+    }
+
+    #[test]
+    fn k37_an_identity_file_line_needs_both_halves_of_its_message() {
+        assert_eq!(unloaded_identity_line("Identity file k type 0\n"), None);
+        assert_eq!(unloaded_identity_line("the key is not accessible\n"), None);
+        assert!(unloaded_identity_line("Warning: Identity file k not accessible: x\n").is_some());
+    }
+
+    #[test]
     fn c14_a_configured_certificate_that_is_absent_is_not_a_candidate() {
         let config = format!("identityfile {SELECTED}\ncertificatefile ~/.ssh/c-cert.pub\n");
         assert!(
