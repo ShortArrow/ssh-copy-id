@@ -43,6 +43,10 @@ jobs:
           fetch-depth: 0
       - name: Test the documentation check
         run: sh scripts/check-docs.test.sh
+      - name: Test the behaviors table check
+        run: sh scripts/check-behaviors.test.sh
+      - name: Every test the behaviors table cites exists
+        run: sh scripts/check-behaviors.sh
       - name: Documentation keeps up with each commit
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
