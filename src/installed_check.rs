@@ -742,6 +742,16 @@ ssh: {fragment}
     }
 
     #[test]
+    fn k36_of_two_failure_lines_the_last_is_named() {
+        let log = "ssh: connect to host a port 22: Connection refused\n\
+                   ssh: connect to host b port 22: Connection timed out\n";
+        assert_eq!(
+            failure(classify(Some(255), log, "", &[])).as_deref(),
+            Some("ssh: connect to host b port 22: Connection timed out")
+        );
+    }
+
+    #[test]
     fn k26_ssh_s_messages_are_relayed_in_order_with_their_carriage_returns() {
         let log = "@@@@\r\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\r\n\
                    The fingerprint for the ED25519 key sent by the remote host is\n\
@@ -1122,9 +1132,24 @@ identityfile ~/.ssh/agent_key
     }
 
     #[test]
-    fn k36_an_identity_file_line_needs_both_halves_of_its_message() {
+    fn k37_an_identity_file_line_needs_both_halves_of_its_message() {
         assert_eq!(unloaded_identity_line("Identity file k type 0\n"), None);
         assert_eq!(unloaded_identity_line("the key is not accessible\n"), None);
         assert!(unloaded_identity_line("Warning: Identity file k not accessible: x\n").is_some());
+    }
+
+    #[test]
+    fn c14_a_configured_certificate_that_is_absent_is_not_a_candidate() {
+        let config = format!("identityfile {SELECTED}\ncertificatefile ~/.ssh/c-cert.pub\n");
+        assert!(
+            other_candidates_matching(
+                &config,
+                SELECTED,
+                Path::new("/h"),
+                &exists_none,
+                &textually_equal
+            )
+            .is_empty()
+        );
     }
 }
