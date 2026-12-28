@@ -9,12 +9,16 @@ happen, one row per action in a state that changes the outcome. Each row reads
 as Given / When / Then from the user's side. The *Pinned by* column names the
 tests that fail when the row stops holding; a row with `none` is not pinned.
 The *Differs* column says whether the behavior seen today differs from Then:
-`no` means a pinning test asserts exactly the Then; `no (read)` means the code
-was read and run once but no test keeps it; `not run` means nobody has run it.
+`no` means a pinning test asserts exactly the Then, `yes` means it asserts
+something else, and `unknown` means nothing pins the row.
 
 Each test is cited as `path::name`, the file under `src/` or `tests/` and the
 name of the test function. `scripts/check-behaviors.sh` fails when a cited
-test is missing, renamed, or not marked `#[test]`.
+test is missing, renamed or not marked `#[test]`, when a *Pinned by* or
+*Differs* cell is not one of the forms above, and when the row ids of a group
+do not run from 01 without a gap or a repeat.
+
+Rows: A 13, C 8, D 11, I 15, K 14, X 4
 
 ## Arguments
 
@@ -79,11 +83,11 @@ test is missing, renamed, or not marked `#[test]`.
 | --- | --- | --- | --- | --- | --- |
 | D-01 | `authorized_keys` cannot be read or written | The run starts | Nothing is written, the key is reported failed | `src/remote_script.rs::s10_unwritable_file_is_left_unchanged_and_reported`<br>`src/remote_script.rs::s12_unreadable_nonempty_file_is_not_written`<br>`tests/unix_destination.rs::i5_requirement_3_an_unwritable_file_is_kept_and_reported`<br>`tests/unix_destination.rs::i10_requirement_3_an_unreadable_file_is_not_written`<br>`tests/windows_destination.rs::v04_requirement_3_an_unwritable_file_is_kept_and_reported` | no |
 | D-02 | The target is a FIFO or a directory | The run starts | Not written, no hang | `src/remote_script.rs::s16_fifo_target_is_not_opened`<br>`tests/unix_destination.rs::i16_d16_a_fifo_target_is_not_written_and_does_not_hang`<br>`src/windows_script.rs::w11_a_directory_as_the_target_gets_nothing_written` | no |
-| D-03 | `~/.ssh` is a regular file | The run starts | Nothing is written, the key is reported failed, the file is untouched | `src/remote_script.rs::g02_given_ssh_is_a_file_when_installing_then_the_key_fails_and_the_file_is_kept` | no (read) |
+| D-03 | `~/.ssh` is a regular file | The run starts | Nothing is written, the key is reported failed, the file is untouched | `src/remote_script.rs::g02_given_ssh_is_a_file_when_installing_then_the_key_fails_and_the_file_is_kept` | no |
 | D-04 | The home directory cannot be entered | The run starts | Nothing is written | `src/remote_script.rs::s35_home_that_cannot_be_entered_gets_nothing_written` | no |
 | D-05 | The disk fills during the write | The run is under way | The partial line is removed; the report says what stayed | `src/remote_script.rs::s19_partly_written_key_is_rolled_back`<br>`tests/unix_destination.rs::i17_d17_a_write_cut_short_by_a_full_filesystem_is_rolled_back`<br>`src/app.rs::a05_partial_write_exits_1`<br>`src/app.rs::a29_unconfirmed_rollback_exits_1_and_asks_to_check_the_file` | no |
 | D-06 | Another writer appends during the run | The run is under way | Their line is kept, the outcome is `uncertain` when the rollback cannot be confirmed | `src/remote_script.rs::s28_concurrent_append_is_not_truncated`<br>`src/remote_script.rs::s32_small_concurrent_append_before_a_partly_written_key_is_not_truncated`<br>`tests/openwrt_destination.rs::o5_d17_a_line_another_writer_appended_is_kept`<br>`src/windows_script.rs::w22_another_writer_s_line_is_kept_and_the_outcome_is_uncertain` | no |
-| D-07 | The target is a symlink to a regular file | The run starts | The key is appended to the file the link points to; the link stays | `src/remote_script.rs::g03_given_the_target_is_a_symlink_when_installing_then_the_file_it_points_to_gets_the_key` | not run (script read: `[ -f ]` and `>>` follow the link) |
+| D-07 | The target is a symlink to a regular file | The run starts | The key is appended to the file the link points to; the link stays | `src/remote_script.rs::g03_given_the_target_is_a_symlink_when_installing_then_the_file_it_points_to_gets_the_key` | no |
 | D-08 | A Windows default shell (`cmd`, Windows PowerShell, `pwsh`) | The run starts | The key is installed and logs in | `tests/windows_destination.rs::v01_requirement_2_installs_into_a_missing_file_and_the_key_logs_in`<br>`src/windows_script.rs::w06_missing_directory_and_file_are_created` | no |
 | D-09 | An administrator on Windows | The run starts | The shared administrators file is used, its ACL kept | `tests/windows_destination.rs::v07_an_administrator_s_key_is_appended_to_the_shared_file_whose_acl_is_kept`<br>`tests/windows_destination.rs::v08_a_missing_shared_file_is_created_for_administrators_and_system_only`<br>`src/windows_script.rs::w10_an_administrator_s_keys_go_to_the_shared_file_after_its_creation`<br>`src/windows_script.rs::w26_an_existing_shared_file_is_appended_to_without_creating_it` | no |
 | D-10 | OpenWrt as `root` | The run starts | The Dropbear file is used | `tests/openwrt_destination.rs::o1_root_without_target_gets_the_key_in_the_dropbear_file_and_it_logs_in`<br>`src/remote_script.rs::s14_default_target_keeps_only_the_openwrt_special_case` | no |
