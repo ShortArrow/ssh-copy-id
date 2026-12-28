@@ -243,6 +243,12 @@ mod tests {
     const KEY_B: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB== b@host";
     static NEXT: AtomicUsize = AtomicUsize::new(0);
 
+    /// How long one run of the script may take before the test calls it hung.
+    /// The limit only ends a hang; a run alone takes seconds on a host where
+    /// starting a process is slow, and several times that while other tests or
+    /// builds share the host.
+    const SCRIPT_DEADLINE: Duration = Duration::from_secs(120);
+
     /// A home directory for one run, and the only directory on the script's
     /// `PATH` when the run must not find some tools.
     struct Home(PathBuf, Option<PathBuf>);
@@ -340,11 +346,11 @@ mod tests {
                 .expect("sh must be on PATH for these tests");
             use std::io::Write;
             child.stdin.take().unwrap().write_all(&stdin).unwrap();
-            let deadline = Instant::now() + Duration::from_secs(20);
+            let deadline = Instant::now() + SCRIPT_DEADLINE;
             while child.try_wait().unwrap().is_none() {
                 if Instant::now() > deadline {
                     let _ = child.kill();
-                    panic!("the script did not finish within 20 s");
+                    panic!("the script did not finish within {SCRIPT_DEADLINE:?}");
                 }
                 std::thread::sleep(Duration::from_millis(20));
             }
