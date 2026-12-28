@@ -379,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn a21_empty_input() {
+    fn a21_empty_input_renamed() {
         assert_eq!(prepare(b""), Err(InputError::NoKeys));
     }
 
