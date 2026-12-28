@@ -3807,4 +3807,18 @@ mod tests {
         assert_eq!(trace_lines(&traced.err).len(), 10);
         assert_eq!(trace_lines(&traced.err)[0], "+ ssh-add -L");
     }
+
+    #[test]
+    fn g01_given_a_key_file_with_no_key_when_installing_then_it_stops_before_connecting() {
+        let mut files = files();
+        files.insert(PathBuf::from("C:/k/id.pub"), b"# no key here\n".to_vec());
+        let run = execute_with(&invocation(), files, true, false, FakeSsh::new());
+        assert_eq!(run.status, 1);
+        assert!(run.ssh.calls.is_empty(), "{:?}", run.ssh.kinds());
+        assert!(
+            run.err.ends_with("No identities found in 'C:/k/id.pub'\n"),
+            "{}",
+            run.err
+        );
+    }
 }

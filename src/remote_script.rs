@@ -1648,4 +1648,49 @@ mod tests {
         drop(home);
         assert_eq!(mode_of(target), 0o644);
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn g02_given_ssh_is_a_file_when_installing_then_the_key_fails_and_the_file_is_kept() {
+        let home = Home::new();
+        fs::write(home.file(".ssh"), "not a directory\n").unwrap();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Unchanged,
+                keys: vec![failed(1, b".ssh/authorized_keys")],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh")).unwrap(),
+            "not a directory\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn g03_given_the_target_is_a_symlink_when_installing_then_the_file_it_points_to_gets_the_key() {
+        let home = Home::new();
+        fs::create_dir_all(home.file(".ssh")).unwrap();
+        fs::write(home.file("elsewhere"), format!("{KEY_B}\n")).unwrap();
+        std::os::unix::fs::symlink(home.file("elsewhere"), home.file(".ssh/authorized_keys"))
+            .unwrap();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Installed,
+                keys: vec![added(1, b".ssh/authorized_keys")],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file("elsewhere")).unwrap(),
+            format!("{KEY_B}\n{KEY_A}\n")
+        );
+        let kind = fs::symlink_metadata(home.file(".ssh/authorized_keys"))
+            .unwrap()
+            .file_type();
+        assert!(kind.is_symlink());
+    }
 }
