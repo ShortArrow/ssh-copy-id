@@ -124,4 +124,12 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn t07_each_operator_and_pattern_character_is_quoted() {
+        for c in "|&()<>{}[?]^".chars() {
+            let word = format!("a{c}b");
+            assert_eq!(line("ssh", &[&word]), format!("+ ssh '{word}'"), "{c}");
+        }
+    }
 }
