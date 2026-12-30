@@ -107,6 +107,15 @@ else
   fail=$((fail + 1))
   echo "FAIL: $gated places skip only on an explicit false, expected 6"
 fi
+# Without `!cancelled()` a failing scope job would skip the jobs that wait for it.
+cancelled=$(grep -c "if: \${{ !cancelled() && needs.scope.outputs.build != 'false' }}" "$here/../.github/workflows/ci.yml")
+whole=$(grep -c 'if: \${{ !cancelled() }}$' "$here/../.github/workflows/ci.yml")
+if [ "$cancelled" -eq 3 ] && [ "$whole" -eq 1 ]; then
+  pass=$((pass + 1))
+else
+  fail=$((fail + 1))
+  echo "FAIL: $cancelled jobs skip on a false answer and keep running after a failed scope job, expected 3; $whole test job, expected 1"
+fi
 if grep -q 'BASE: ${{ github.event.pull_request.base.sha }}$' "$here/../.github/workflows/ci.yml"; then
   pass=$((pass + 1))
 else
