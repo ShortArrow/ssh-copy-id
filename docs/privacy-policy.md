@@ -34,7 +34,7 @@ Only through `ssh`, only to the destination you name:
 - the public key lines, each including its comment (often `user@host`), and the `-t` path if you give one;
 - the commands that test whether a key is already installed, determine whether the destination is Windows, and append the keys to the remote key file.
 
-The one remote file it writes is that account's `authorized_keys`, or the file `-t` names; on a Windows administrator account it is `administrators_authorized_keys`. On a Unix-like destination, missing parent directories of a `-t` path are created. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
+The one remote file it writes is the file `-t` names, for every account. Without `-t` it is that account's `authorized_keys`, or, for a Windows administrator account, `administrators_authorized_keys` under `%ProgramData%\ssh`. Missing parent directories of that file are created, on a Unix-like destination and on a Windows one; the exception is a missing `%ProgramData%\ssh`, which is not created, and nothing is written there. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
 
 ## Retention and deletion
 
