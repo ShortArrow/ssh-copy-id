@@ -112,7 +112,8 @@ The roles of the documents under `docs/` are listed in
 [docs/README.md](docs/README.md).
 
 - Write primary documentation in English. Keep existing Japanese translations in sync when changing the corresponding English documents.
-- A document without translations, such as `docs/README.md`, links a translated document by its English version only, and a translation links the versions in its own language. Each language version starts with one language line naming every version, the current one unlinked (`English | [日本語](design.jp.md)`), so adding a language changes only those lines. Links to other documents go on a separate line.
+- A document without translations, such as `docs/README.md`, links a translated document by its English version only. A translation links the versions in its own language.
+- Each language version starts with one language line naming every version, the current one unlinked (`English | [日本語](design.jp.md)`). Adding a language changes only those lines. Links to other documents go on a separate line.
 - Keep detailed decisions in the design document. The differences list contains summaries and links, not duplicated explanations of rationale, scope, implementation, or open questions.
 - A decision in the design states the forces it weighs and the alternatives it refuses, each with the reason that still holds, so a later reader can tell whether that reason has expired before keeping or reversing the decision. When a reason stops holding, rewrite the decision.
 - When the design defines a behavior the standards or the OpenSSH documentation leave open, add or update its `U-xx` row in both language versions of [definitions.md](docs/definitions.md), citing the source section.
