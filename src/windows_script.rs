@@ -583,6 +583,50 @@ mod tests {
         }
 
         #[test]
+        fn w48_the_reported_path_is_encoded_as_encode_path_does() {
+            let profile = Profile::new();
+            let target = "k %=é\\keys";
+            let (report, stdout, _) =
+                profile.run_target(false, target, "", format!("{KEY_A}\n").as_bytes());
+            assert_eq!(report.outcome, Outcome::Installed, "{stdout}");
+            assert_eq!(
+                stdout.lines().next(),
+                Some(
+                    format!(
+                        "ssh-copy-id: key=1 result=added path={}",
+                        crate::result_line::encode_path(target.as_bytes())
+                    )
+                    .as_str()
+                )
+            );
+            assert!(profile.file(target).is_file());
+        }
+
+        #[test]
+        fn w49_input_that_ends_before_its_second_nul_runs_nothing() {
+            use std::io::Write;
+            let profile = Profile::new();
+            let mut child = Command::new("powershell.exe")
+                .args(["-NoProfile", "-NonInteractive", "-EncodedCommand"])
+                .arg(encoded(LOADER))
+                .env("USERPROFILE", &profile.0)
+                .env("ProgramData", profile.file("ProgramData"))
+                .current_dir(&profile.0)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("powershell.exe must be on PATH for these tests");
+            let mut input = framed(&script_with("$a=$false\n$tp=$null", ""), KEY_A.as_bytes());
+            assert_eq!(input.pop(), Some(0));
+            child.stdin.take().unwrap().write_all(&input).unwrap();
+            let output = child.wait_with_output().unwrap();
+            assert_eq!(output.status.code(), Some(1));
+            assert_eq!(String::from_utf8_lossy(&output.stdout), "");
+            assert!(!profile.file(".ssh").exists());
+        }
+
+        #[test]
         fn w43_an_administrator_s_created_target_allows_system_and_administrators_only() {
             let profile = Profile::new();
             let (_, _, stderr) = profile.run_target(
