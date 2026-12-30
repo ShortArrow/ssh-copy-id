@@ -34,7 +34,7 @@ Only through `ssh`, only to the destination you name:
 - the public key lines, each including its comment (often `user@host`), and the `-t` path if you give one;
 - the commands that test whether a key is already installed, determine whether the destination is Windows, and append the keys to the remote key file.
 
-The one remote file it writes is the file `-t` names, for every account. Without `-t` it is that account's `authorized_keys`, or, for a Windows administrator account, `administrators_authorized_keys` under `%ProgramData%\ssh`. Missing parent directories of that file are created, on a Unix-like destination and on a Windows one; the exception is a missing `%ProgramData%\ssh`, which is not created, and nothing is written there. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
+The one remote file it writes is the file `-t` names, for every account. Without `-t` it is `.ssh/authorized_keys` in the account's home directory (on a Windows destination, in the account's profile), except that an administrator account on a Windows destination uses `administrators_authorized_keys` under `%ProgramData%\ssh`, and an account with user id 0 on OpenWrt uses `/etc/dropbear/authorized_keys`. Missing parent directories of the file are created, on a Unix-like destination and on a Windows one. The shared administrator file is used only without `-t`: when its directory `%ProgramData%\ssh` is missing, it is not created and nothing is written. `ssh` asks for passwords and passphrases on your terminal, or the program named by `SSH_ASKPASS` asks for them; ssh-copy-id never reads them.
 
 ## Retention and deletion
 
