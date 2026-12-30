@@ -58,7 +58,8 @@ pub struct Environment<'a> {
     pub home: PathBuf,
     /// Reads a whole file: a public key file, or a probe's `ssh -E` log.
     pub read_file: &'a dyn Fn(&Path) -> io::Result<Vec<u8>>,
-    /// Whether a path exists; it filters the `IdentityFile` candidates of `ssh -G`.
+    /// Whether a path exists: it decides which other identity and certificate files
+    /// `ssh` could offer are counted.
     pub exists: &'a dyn Fn(&Path) -> bool,
     /// Opens a path for reading and succeeds when it is a regular file; otherwise
     /// returns why it cannot be read.
