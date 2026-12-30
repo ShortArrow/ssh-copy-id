@@ -9,11 +9,8 @@ on:
 permissions:
   contents: read
 
-# A superseded run on the same pull request is cancelled. A push to main never
-# is: the scope job compares each push with the one before it, so a cancelled
-# run would leave its change untested behind a documents-only push.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -25,8 +22,12 @@ jobs:
     # CHANGELOG, CONTRIBUTING, SECURITY, and Markdown directly in docs/ and
     # docs/records/. The jobs that build and test (lint, test, linux-fixture,
     # windows-fixture) wait for the answer and are skipped when it is false.
-    # The docs job always runs. An answer that cannot be worked out, or a scope
-    # job that fails, runs every job: only an explicit `false` skips them.
+    # The docs job always runs. Only a pull request is judged: a push or a
+    # manual run has no base and runs every job, as does an answer that cannot
+    # be worked out or a scope job that fails; only an explicit `false` skips.
+    # The test job is a matrix whose per-system checks are required by the
+    # main ruleset. A matrix job skipped as a whole reports none of them, so
+    # it stays and skips its steps instead.
     name: What the change touches
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -36,14 +37,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The paths are read between the push base or pull request base and the head.
+          # The paths are read between the pull request base and the head.
           fetch-depth: 0
       - name: Examples of the answer
         run: sh scripts/needs-build.test.sh
       - name: Answer whether the builds are needed
         id: answer
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           # --no-renames lists both paths of a file moved out of src/.
           paths=$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA" || true)
@@ -92,7 +93,7 @@ jobs:
 
   test:
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.build != 'false' }}
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,13 +102,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ needs.scope.outputs.build != 'false' }}
         with:
           persist-credentials: false
       - name: Install Rust
+        if: ${{ needs.scope.outputs.build != 'false' }}
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
       - name: Test
+        if: ${{ needs.scope.outputs.build != 'false' }}
         run: cargo test --locked
 
   linux-fixture:

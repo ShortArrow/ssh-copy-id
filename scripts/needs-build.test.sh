@@ -97,14 +97,21 @@ else
   echo "FAIL: the workflow does not list paths with --no-renames"
 fi
 
-# Only an explicit `false` skips a job, so a scope job that fails or answers
-# nothing runs every job. Four jobs wait for it.
-gated=$(grep -c "if: \${{ !cancelled() && needs.scope.outputs.build != 'false' }}" "$here/../.github/workflows/ci.yml")
-if [ "$gated" -eq 4 ]; then
+# Only an explicit `false` skips: three jobs skip as a whole and the test
+# matrix skips its three steps, so a scope job that fails or answers nothing
+# runs everything. Only a pull request has a base to read.
+gated=$(grep -c "needs.scope.outputs.build != 'false'" "$here/../.github/workflows/ci.yml")
+if [ "$gated" -eq 6 ]; then
   pass=$((pass + 1))
 else
   fail=$((fail + 1))
-  echo "FAIL: $gated jobs skip only on an explicit false, expected 4"
+  echo "FAIL: $gated places skip only on an explicit false, expected 6"
+fi
+if grep -q 'BASE: ${{ github.event.pull_request.base.sha }}$' "$here/../.github/workflows/ci.yml"; then
+  pass=$((pass + 1))
+else
+  fail=$((fail + 1))
+  echo "FAIL: the scope job reads a base other than the pull request's"
 fi
 
 printf 'needs-build: %s passed, %s failed\n' "$pass" "$fail"
