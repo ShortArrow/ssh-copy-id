@@ -63,6 +63,7 @@ code src/app.rs "a source file"
 code Cargo.toml "the package description"
 code Cargo.lock "the locked dependencies"
 code scripts/check-docs.sh "a script the documents job runs"
+code scripts/notes.md "Markdown beside the scripts the jobs run"
 code .github/workflows/ci.yml "the workflow itself"
 code tests/environments/windows/README.md "Markdown a fixture could carry"
 code tests/upstream/README.md "Markdown beside the pinned upstream script"
@@ -73,6 +74,32 @@ code docs/records/deep/x.md "a directory of docs/records/ nothing vouches for"
 code docs.md "a file only named like the docs directory"
 code sub/README.md "a README that is not the root one"
 code LICENSE-MIT "a file the package carries"
+
+# The raw listing carries the file modes. A document path whose content is not
+# a regular file, or that becomes executable, needs the builds.
+tab=$(printf '\t')
+raw() {
+  name=$1
+  want=$2
+  old=$3
+  new=$4
+  status=$5
+  path=$6
+  expect "$name" "$want" ":$old $new 1111111 2222222 $status$tab$path
+"
+}
+raw "a document changed in place" false 100644 100644 M docs/design.md
+raw "a document added" false 000000 100644 A docs/new.md
+raw "a document deleted" false 100644 000000 D README.md
+raw "a document that becomes a symbolic link" true 100644 120000 T docs/design.md
+raw "a symbolic link added as a document" true 000000 120000 A docs/link.md
+raw "a symbolic link document deleted" true 120000 000000 D docs/link.md
+raw "a document that becomes a submodule" true 100644 160000 T docs/sub.md
+raw "a document that becomes executable" true 100644 100755 M README.md
+raw "an executable document added" true 000000 100755 A CHANGELOG.md
+raw "a source file changed in place" true 100644 100644 M src/app.rs
+expect "a raw line with a quoted path needs the builds" true ":100644 100644 1111111 2222222 M${tab}\"docs/\\343.md\"
+"
 
 # A file moved from the source into docs/: both of its paths must be listed.
 work=$(mktemp -d)
@@ -85,12 +112,12 @@ before=$(git -C "$work" write-tree)
 git -C "$work" mv src/main.rs docs/main.md
 after=$(git -C "$work" write-tree)
 expect "a source file moved among the documents needs the builds" true \
-  "$(git -C "$work" diff --no-renames --name-only "$before" "$after")
+  "$(git -C "$work" diff --no-renames --raw "$before" "$after")
 "
 
 # The workflow must list paths the same way, or the example above pins only
 # this script.
-if grep -q -- 'git diff --no-renames --name-only' "$here/../.github/workflows/ci.yml"; then
+if grep -q -- 'git diff --no-renames --raw' "$here/../.github/workflows/ci.yml"; then
   pass=$((pass + 1))
 else
   fail=$((fail + 1))

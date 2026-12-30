@@ -46,9 +46,10 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # --no-renames lists both paths of a file moved out of src/.
-          paths=$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA" || true)
-          echo "build=$(printf '%s\n' "$paths" | sh scripts/needs-build.sh)" >> "$GITHUB_OUTPUT"
+          # --no-renames lists both paths of a file moved out of src/; --raw
+          # carries the file modes, so a link or an executable bit is code.
+          changes=$(git diff --no-renames --raw "$BASE" "$GITHUB_SHA" || true)
+          echo "build=$(printf '%s\n' "$changes" | sh scripts/needs-build.sh)" >> "$GITHUB_OUTPUT"
 
   lint:
     needs: scope
