@@ -1041,29 +1041,25 @@ its `identityfile` lines against the doubled form. A `${` in the path has no
 escape in OpenSSH and is still expanded. The login hint keeps upstream's form,
 because it is printed, not run. This is difference D-26.
 
-### Recorded Difference: An Argument That Is Not Unicode
+### Arguments That Are Not Unicode
 
-This tool refuses an argument that is not valid Unicode before anything else
-runs. It writes `ssh-copy-id: ERROR: argument is not valid Unicode: ` followed
-by the argument shown with escapes (for example `"a\xFF"` on Unix; Windows
-shows `"a\u{d800}"`-style escapes for a lone surrogate), naming the first such
-argument, and exits with status 1 (tests
-`m21_the_first_argument_that_is_not_unicode_is_returned` and
-`m22_an_argument_that_is_not_unicode_is_named_with_its_escape` in `src/main.rs`,
-and `n01_an_argument_that_is_not_unicode_is_named_and_the_run_exits_1` in
-`tests/non_unicode_argument.rs`). Upstream is a shell script; it reads options
-with `getopts` and the destination with `"$*"`, and passes the destination and
-the `-o`, `-F` and `-p` values to `ssh` without checking their encoding
-(`tests/upstream/ssh-copy-id`, lines 121, 147, 156, 184, 187, 189 and 394). In
-a UTF-8 locale with GNU expr, its test for the `.pub` ending of the `-i` file
-name (line 95) does not match a name that ends in `.pub` but holds an invalid
-byte, so it looks for that name with a second `.pub`; a name given without
-`.pub` is found. Reason to differ: this tool handles arguments as text; on
-Windows an argument is a sequence of 16-bit units that can hold a lone
-surrogate, which UTF-8 cannot encode, and replacing the invalid part to make it
-text could name another host or path, so the tool refuses instead. A host or
-path that is not valid Unicode cannot be used with this tool; passing such
-arguments on would be a separate change. This is difference D-27.
+The destination and the `-o`, `-F` and `-p` values should reach `ssh` as the
+operating system gives them, as in upstream, and so should a `-i` key path,
+apart from the `.pub` suffix handling, the `~` expansion and the doubled `%`
+(D-26).
+The refusal matches none of the reasons listed under commitment 2 of the
+design stance, so it is not an allowed difference.
+
+Today the tool holds arguments as text (`String`) from `main` to the call of
+`ssh`. It therefore refuses an argument that is not valid Unicode before
+anything else runs, names the first such argument with escapes, and exits 1.
+
+It refuses rather than replaces the invalid part because a replaced name could
+point to another host or path. This refusal is a known defect listed in the
+[validation plan](validation.md#known-defects).
+
+Whether a lone surrogate in a Windows argument reaches `ssh.exe` unchanged once
+arguments are carried through is an open question ([open questions](open-questions.md)).
 
 ## SFTP Mode
 

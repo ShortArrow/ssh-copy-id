@@ -45,7 +45,6 @@ is in the [validation matrix](validation.md#matrix).
 | D-24 | Without `-t`, installs into `config/settings/ssh/authorized_keys` when `uname -s` prints `Haiku`. | Uses `.ssh/authorized_keys` on Haiku as anywhere else. | [Haiku](design.md#recorded-difference-haiku-destinations) |
 | D-25 | Passes the destination to `ssh` without `--`; one starting with `-`, such as `-oProxyCommand=…`, is read as an option. | Puts `--` before the destination in every `ssh` run. | [Destination never an option](design.md#recorded-difference-the-destination-is-never-an-option) |
 | D-26 | Passes the private key path to `ssh -i` unchanged; OpenSSH expands `%` tokens in it, so a path holding `%` names another file or stops `ssh`. | Doubles each `%` in the path passed to `ssh -i`, so `ssh` reads the file as given. | [Key path as given](design.md#recorded-difference-a-key-path-is-read-as-given) |
-| D-27 | Does not check the encoding of its arguments; a destination, `-o`, `-F` or `-p` value reaches `ssh` as the bytes given. | Refuses an argument that is not valid Unicode before anything else runs, naming the first such argument with escapes in an ERROR line, and exits 1. | [Argument that is not Unicode](design.md#recorded-difference-an-argument-that-is-not-unicode) |
 
 ## Destination Differences
 
