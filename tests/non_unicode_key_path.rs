@@ -1,7 +1,8 @@
 //! A key file whose name is not valid UTF-8 is read like any other: the
 //! arguments reach the program as the operating system gave them.
 
-#![cfg(unix)]
+// macOS file systems refuse a name that is not valid UTF-8, so the key file cannot exist there.
+#![cfg(all(unix, not(target_os = "macos")))]
 
 use std::ffi::OsString;
 use std::fs;
