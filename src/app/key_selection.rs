@@ -6,6 +6,7 @@ use super::{
 use crate::cli_args::{Force, Invocation, KeySelection};
 use crate::default_key::newest_public_key;
 use crate::key_input::{InputError, PreparedInput, key_lines, prepare, prepare_verbatim};
+use crate::os_bytes;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -15,7 +16,7 @@ pub(super) enum Selection {
     File {
         text: Vec<u8>,
         /// The private key file, the `-i` argument of the check.
-        identity: String,
+        identity: PathBuf,
         /// Whether `-i` was given, so that the login hint names the private
         /// key, as upstream's `${SEEN_OPT_I:+-i …}`.
         named_by_option: bool,
@@ -32,7 +33,7 @@ pub(super) struct SelectedKey {
     pub(super) text: Vec<u8>,
     /// The `-i` argument of its installed-key check: the private key file, or
     /// for an agent key the one-line public key file written for it.
-    pub(super) identity: String,
+    pub(super) identity: PathBuf,
     /// What precedes a message about it: empty unless its source holds several keys.
     pub(super) label: String,
 }
@@ -48,7 +49,7 @@ pub(super) enum HintIdentity<'a> {
     /// unset: `-i` without a value.
     Bare,
     /// `-i` was given: `-i` and the private key file.
-    Named(&'a str),
+    Named(&'a Path),
 }
 
 impl Selection {
@@ -101,7 +102,7 @@ impl Selection {
                     Ok(SelectedKey {
                         number,
                         text: text.clone(),
-                        identity: path.display().to_string(),
+                        identity: path,
                         label: if lines.len() > 1 {
                             format!("key {number} from {AGENT_SOURCE}: ")
                         } else {
@@ -138,19 +139,19 @@ pub(super) fn select_keys(
     }
     let key_file = select_key_file(invocation, env, err)?;
     let public_key = key_file.public.display().to_string();
-    let identity = key_file.private.display().to_string();
     let input = (env.read_file)(&key_file.public).map_err(|e| unopenable(&public_key, &e))?;
     let prepared = read_lines(&input).map_err(|e| input_error(&public_key, &e))?;
     if prepared.key_count > 1 {
         return stop(format!(
             "'{public_key}' holds {} keys; a selected key file must hold one key, \
-             the public half of '{identity}'",
-            prepared.key_count
+             the public half of '{}'",
+            prepared.key_count,
+            key_file.private.display()
         ));
     }
     if invocation.force != Force::BeforeKeySelection {
         (env.readable_file)(&key_file.private)
-            .map_err(|e| unopenable_private_key(&identity, &public_key, &e))?;
+            .map_err(|e| unopenable_private_key(&key_file.private, &public_key, &e))?;
     }
     info(
         err,
@@ -158,7 +159,7 @@ pub(super) fn select_keys(
     );
     Ok(Selection::File {
         text: prepared.text,
-        identity,
+        identity: key_file.private,
         named_by_option: key_file.named_by_option,
     })
 }
@@ -259,8 +260,8 @@ fn key_file_named(public: PathBuf, named_by_option: bool) -> KeyFile {
 }
 
 fn expand_home(home: &Path, path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    match text.strip_prefix("~/").or_else(|| text.strip_prefix("~\\")) {
+    let after = |prefix| os_bytes::strip_prefix(path.as_os_str(), prefix);
+    match after("~/").or_else(|| after("~\\")) {
         Some(rest) => home.join(rest),
         None => path.to_path_buf(),
     }

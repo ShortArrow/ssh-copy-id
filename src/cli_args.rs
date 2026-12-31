@@ -1,15 +1,17 @@
 //! Command-line parsing for the stage 1.5 subset of the upstream options.
 
+use crate::os_bytes;
 use crate::shell_family::ShellFamily;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 /// An option passed through to `ssh`, in the order the user gave it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SshOption {
     /// `-o option`
-    Option(String),
+    Option(OsString),
     /// `-F config`
-    Config(String),
+    Config(OsString),
 }
 
 /// Which keys the arguments select.
@@ -33,11 +35,11 @@ pub enum KeySelection {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invocation {
     /// `[user@]host`, passed to `ssh` unchanged.
-    pub destination: String,
+    pub destination: OsString,
     /// The keys `-i` selects, or `Unspecified` without `-i`.
     pub key: KeySelection,
     /// `-p port`, passed to `ssh` unchanged.
-    pub port: Option<String>,
+    pub port: Option<OsString>,
     /// `-o` and `-F` options in their original order.
     pub ssh_options: Vec<SshOption>,
     /// `-f` and where it stands relative to `-i`.
@@ -84,12 +86,12 @@ pub enum ArgsError {
     /// No destination was given.
     NoDestination,
     /// Arguments remain after the destination.
-    TooManyArguments(Vec<String>),
+    TooManyArguments(Vec<OsString>),
     /// An option that takes a value was last.
     MissingValue(char),
     /// `-i` was followed only by the last argument, and that argument names a
     /// key file, so upstream takes it for a forgotten destination. Holds the argument.
-    MissingHostname(String),
+    MissingHostname(OsString),
     /// `-i` was given more than once.
     RepeatedIdentity,
     /// An upstream option that this release does not implement yet.
@@ -97,9 +99,12 @@ pub enum ArgsError {
     /// An option letter upstream's `getopts` does not accept.
     IllegalOption(char),
     /// A long option, which upstream does not have.
-    Unknown(String),
+    Unknown(OsString),
     /// `--target-os` with a value other than `unix` or `windows`, or with none.
-    InvalidTargetOs(Option<String>),
+    InvalidTargetOs(Option<OsString>),
+    /// An argument that must be text, or be cut into parts, is not valid
+    /// Unicode. Holds the whole argument.
+    NotUnicode(OsString),
 }
 
 /// Parses the arguments after the program name.
@@ -110,9 +115,13 @@ pub enum ArgsError {
 /// next argument as its file unless it looks like an option, as upstream does; when
 /// that argument is the last one, it is the destination and `-i` has no file,
 /// unless `names_a_key_file` holds for it, which is upstream's missing hostname.
+///
+/// The destination, the `-i` file and the values of `-p`, `-o` and `-F` are kept
+/// as the operating system gave them. The values of `-t` and `--target-os` are
+/// text, so one that is not valid Unicode is `ArgsError::NotUnicode`.
 pub fn parse(
-    args: &[String],
-    names_a_key_file: &dyn Fn(&str) -> bool,
+    args: &[OsString],
+    names_a_key_file: &dyn Fn(&OsStr) -> bool,
 ) -> Result<Invocation, ArgsError> {
     let mut key = None;
     let mut port = None;
@@ -125,43 +134,45 @@ pub fn parse(
     let mut index = 0;
     while let Some(arg) = args.get(index) {
         index += 1;
-        if arg == "--" {
+        let bytes = bytes_of(arg)?;
+        if bytes == b"--" {
             break;
         }
-        if let Some(attached) = long_value(arg, "--target-os") {
+        if let Some(attached) = long_value(bytes, b"--target-os") {
             let value = match attached {
-                Some(value) => Some(value.to_string()),
+                Some(value) => Some(text(part_of(arg, value)?, arg)?),
                 None => {
                     index += 1;
-                    args.get(index - 1).cloned()
+                    args.get(index - 1)
+                        .map(|next| text(next.clone(), next))
+                        .transpose()?
                 }
             };
             target_os = Some(shell_family(value)?);
             continue;
         }
-        if arg.starts_with("--") {
+        if bytes.starts_with(b"--") {
             return Err(ArgsError::Unknown(arg.clone()));
         }
-        let Some(flags) = arg.strip_prefix('-').filter(|rest| !rest.is_empty()) else {
+        let Some(flags) = bytes.strip_prefix(b"-").filter(|rest| !rest.is_empty()) else {
             index -= 1;
             break;
         };
-        for (at, flag) in flags.char_indices() {
+        for (at, flag) in flags.iter().copied().map(char::from).enumerate() {
             match flag {
                 'o' | 'F' | 'p' | 't' => {
-                    let attached = &flags[at + flag.len_utf8()..];
-                    let value = if attached.is_empty() {
+                    let attached = &flags[at + 1..];
+                    let (value, holder) = if attached.is_empty() {
                         index += 1;
-                        args.get(index - 1)
-                            .cloned()
-                            .ok_or(ArgsError::MissingValue(flag))?
+                        let next = args.get(index - 1).ok_or(ArgsError::MissingValue(flag))?;
+                        (next.clone(), next)
                     } else {
-                        attached.to_string()
+                        (part_of(arg, attached)?, arg)
                     };
                     match flag {
                         'o' => ssh_options.push(SshOption::Option(value)),
                         'F' => ssh_options.push(SshOption::Config(value)),
-                        't' => target = Some(value),
+                        't' => target = Some(text(value, holder)?),
                         _ => port = Some(value),
                     }
                     break;
@@ -174,7 +185,7 @@ pub fn parse(
                         }
                         [file, _, ..] if !looks_like_option(file) => {
                             index += 1;
-                            selected_file(file)
+                            selected_file(file)?
                         }
                         _ => KeySelection::DefaultFile,
                     })
@@ -186,13 +197,13 @@ pub fn parse(
                 'n' => dry_run = true,
                 'x' => trace = true,
                 's' => return Err(ArgsError::Unsupported(flag)),
-                _ => return Err(ArgsError::IllegalOption(flag)),
+                _ => return Err(illegal_option(arg, &flags[at..])),
             }
         }
     }
     let mut rest = args[index.min(args.len())..].iter();
     let destination = rest.next().ok_or(ArgsError::NoDestination)?.clone();
-    let extra: Vec<String> = rest.cloned().collect();
+    let extra: Vec<OsString> = rest.cloned().collect();
     if !extra.is_empty() {
         return Err(ArgsError::TooManyArguments(extra));
     }
@@ -209,14 +220,43 @@ pub fn parse(
     })
 }
 
+fn bytes_of(argument: &OsStr) -> Result<&[u8], ArgsError> {
+    os_bytes::as_bytes(argument).ok_or_else(|| ArgsError::NotUnicode(argument.to_os_string()))
+}
+
+/// The string made of `part`, bytes cut out of `argument`.
+fn part_of(argument: &OsStr, part: &[u8]) -> Result<OsString, ArgsError> {
+    os_bytes::from_bytes(part.to_vec())
+        .ok_or_else(|| ArgsError::NotUnicode(argument.to_os_string()))
+}
+
+/// `value`, which `argument` holds, as text.
+fn text(value: OsString, argument: &OsStr) -> Result<String, ArgsError> {
+    value
+        .into_string()
+        .map_err(|_| ArgsError::NotUnicode(argument.to_os_string()))
+}
+
+/// The error for the option letter that `rest`, the end of `argument`, starts with:
+/// the letter is a whole character, not its first byte.
+fn illegal_option(argument: &OsStr, rest: &[u8]) -> ArgsError {
+    rest.utf8_chunks()
+        .next()
+        .and_then(|chunk| chunk.valid().chars().next())
+        .map_or_else(
+            || ArgsError::NotUnicode(argument.to_os_string()),
+            ArgsError::IllegalOption,
+        )
+}
+
 /// For the long option `name`: `Some(None)` when `arg` is the option alone, so its value is the
 /// next argument, and `Some(Some(value))` when the value is attached with `=`.
-fn long_value<'a>(arg: &'a str, name: &str) -> Option<Option<&'a str>> {
+fn long_value<'a>(arg: &'a [u8], name: &[u8]) -> Option<Option<&'a [u8]>> {
     let rest = arg.strip_prefix(name)?;
     if rest.is_empty() {
         Some(None)
     } else {
-        rest.strip_prefix('=').map(Some)
+        rest.strip_prefix(b"=").map(Some)
     }
 }
 
@@ -224,45 +264,50 @@ fn shell_family(value: Option<String>) -> Result<ShellFamily, ArgsError> {
     match value.as_deref() {
         Some("unix") => Ok(ShellFamily::UnixLike),
         Some("windows") => Ok(ShellFamily::Windows),
-        _ => Err(ArgsError::InvalidTargetOs(value)),
+        _ => Err(ArgsError::InvalidTargetOs(value.map(OsString::from))),
     }
 }
 
 /// The files `-i file` names: the public key file, with `.pub` added when absent, and the private key file without it.
-fn selected_file(identity: &str) -> KeySelection {
-    let private_key = PathBuf::from(identity.strip_suffix(".pub").unwrap_or(identity));
-    let public_key = PathBuf::from(format!("{}.pub", private_key.display()));
-    KeySelection::File {
-        public_key,
-        private_key,
-    }
+fn selected_file(identity: &OsStr) -> Result<KeySelection, ArgsError> {
+    let bytes = bytes_of(identity)?;
+    let private_key = part_of(identity, bytes.strip_suffix(b".pub").unwrap_or(bytes))?;
+    let mut public_key = private_key.clone();
+    public_key.push(".pub");
+    Ok(KeySelection::File {
+        public_key: PathBuf::from(public_key),
+        private_key: PathBuf::from(private_key),
+    })
 }
 
 /// Upstream's test for an argument that `-i` must not take as its file: `-` followed by
 /// one of upstream's option letters or `-`.
-fn looks_like_option(arg: &str) -> bool {
-    let mut chars = arg.chars();
-    chars.next() == Some('-')
-        && chars
-            .next()
-            .is_some_and(|letter| "iopFtfnsxh?-".contains(letter))
+fn looks_like_option(arg: &OsStr) -> bool {
+    matches!(
+        os_bytes::as_bytes(arg),
+        Some([b'-', letter, ..]) if b"iopFtfnsxh?-".contains(letter)
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| s.to_string()).collect()
+    fn args(list: &[&str]) -> Vec<OsString> {
+        list.iter().map(OsString::from).collect()
     }
 
-    fn parse_plain(given: &[String]) -> Result<Invocation, ArgsError> {
+    fn port(parsed: &Invocation) -> Option<&str> {
+        parsed.port.as_deref().and_then(OsStr::to_str)
+    }
+
+    fn parse_plain(given: &[OsString]) -> Result<Invocation, ArgsError> {
         parse(given, &|_| false)
     }
 
     fn selecting(destination: &str, key: KeySelection) -> Invocation {
         Invocation {
-            destination: destination.to_string(),
+            destination: destination.into(),
             key,
             port: None,
             ssh_options: Vec::new(),
@@ -303,13 +348,13 @@ mod tests {
     #[test]
     fn p03_port_as_separate_argument() {
         let parsed = parse_plain(&args(&["-p", "2222", "-i", "k", "h"])).unwrap();
-        assert_eq!(parsed.port.as_deref(), Some("2222"));
+        assert_eq!(port(&parsed), Some("2222"));
     }
 
     #[test]
     fn p04_port_attached() {
         let parsed = parse_plain(&args(&["-p2222", "-i", "k", "h"])).unwrap();
-        assert_eq!(parsed.port.as_deref(), Some("2222"));
+        assert_eq!(port(&parsed), Some("2222"));
     }
 
     #[test]
@@ -494,7 +539,7 @@ mod tests {
 
     #[test]
     fn p23_a_last_argument_naming_a_key_file_is_a_missing_hostname() {
-        let names_a_key_file = |argument: &str| {
+        let names_a_key_file = |argument: &OsStr| {
             assert_eq!(argument, "k.pub");
             true
         };
@@ -648,7 +693,7 @@ mod tests {
     fn p39_target_os_leaves_the_other_options_unchanged() {
         let given = parse_plain(&args(&["-n", "--target-os", "unix", "-p", "2222", "h"])).unwrap();
         assert!(given.dry_run);
-        assert_eq!(given.port.as_deref(), Some("2222"));
+        assert_eq!(port(&given), Some("2222"));
         assert_eq!(given.target_os, Some(ShellFamily::UnixLike));
     }
 
@@ -664,12 +709,12 @@ mod tests {
         for value in ["linux", "Windows", ""] {
             assert_eq!(
                 parse_plain(&args(&[&format!("--target-os={value}"), "h"])),
-                Err(ArgsError::InvalidTargetOs(Some(value.to_string())))
+                Err(ArgsError::InvalidTargetOs(Some(value.into())))
             );
         }
         assert_eq!(
             parse_plain(&args(&["--target-os", "h"])),
-            Err(ArgsError::InvalidTargetOs(Some("h".to_string())))
+            Err(ArgsError::InvalidTargetOs(Some("h".into())))
         );
     }
 
@@ -686,7 +731,7 @@ mod tests {
         for option in ["--target", "--target-os-x=unix", "--help"] {
             assert_eq!(
                 parse_plain(&args(&[option, "h"])),
-                Err(ArgsError::Unknown(option.to_string()))
+                Err(ArgsError::Unknown(option.into()))
             );
         }
     }
@@ -694,7 +739,7 @@ mod tests {
     #[test]
     fn p44_a_later_port_replaces_an_earlier_one() {
         let parsed = parse_plain(&args(&["-p", "22", "-p2222", "h"])).unwrap();
-        assert_eq!(parsed.port.as_deref(), Some("2222"));
+        assert_eq!(port(&parsed), Some("2222"));
     }
 
     #[test]
@@ -705,5 +750,81 @@ mod tests {
             parse_plain(&args(&["-", "h"])),
             Err(ArgsError::TooManyArguments(args(&["h"])))
         );
+    }
+
+    #[test]
+    fn p46_a_multibyte_illegal_option_is_named_by_its_whole_character() {
+        for given in ["-\u{e9}", "-n\u{540d}x"] {
+            let letter = given.chars().find(|c| !c.is_ascii()).unwrap();
+            assert_eq!(
+                parse_plain(&args(&[given, "h"])),
+                Err(ArgsError::IllegalOption(letter))
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    fn not_utf8(before: &str, after: &str) -> OsString {
+        let bytes = [before.as_bytes(), b"\xFF", after.as_bytes()].concat();
+        std::os::unix::ffi::OsStringExt::from_vec(bytes)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn p47_bytes_that_are_not_utf8_are_kept_in_every_value_passed_to_ssh() {
+        let given = [
+            not_utf8("-p", ""),
+            "-o".into(),
+            not_utf8("A=", ""),
+            not_utf8("-F", "cfg"),
+            "-i".into(),
+            not_utf8("k", ".pub"),
+            not_utf8("u@", "h"),
+        ];
+        assert_eq!(
+            parse_plain(&given),
+            Ok(Invocation {
+                port: Some(not_utf8("", "")),
+                ssh_options: vec![
+                    SshOption::Option(not_utf8("A=", "")),
+                    SshOption::Config(not_utf8("", "cfg")),
+                ],
+                ..selecting_file(
+                    not_utf8("u@", "h"),
+                    not_utf8("k", ".pub"),
+                    not_utf8("k", "")
+                )
+            })
+        );
+    }
+
+    #[cfg(unix)]
+    fn selecting_file(destination: OsString, public: OsString, private: OsString) -> Invocation {
+        Invocation {
+            destination,
+            ..selecting(
+                "",
+                KeySelection::File {
+                    public_key: public.into(),
+                    private_key: private.into(),
+                },
+            )
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn p48_a_text_value_or_an_option_letter_that_is_not_utf8_names_the_whole_argument() {
+        for given in [
+            vec![not_utf8("-t", "")],
+            vec!["-t".into(), not_utf8("a", "")],
+            vec![not_utf8("--target-os=", "")],
+            vec!["--target-os".into(), not_utf8("unix", "")],
+            vec![not_utf8("-n", "")],
+        ] {
+            let holder = given.last().unwrap().clone();
+            let given = [given, args(&["h"])].concat();
+            assert_eq!(parse_plain(&given), Err(ArgsError::NotUnicode(holder)));
+        }
     }
 }

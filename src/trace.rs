@@ -1,6 +1,7 @@
 //! The `-x` trace of a client command: the line printed before it runs.
 
 use crate::remote_script::sh_quote;
+use std::ffi::OsStr;
 
 /// The trace line for running `program` with `args`, without a line end: `+ `,
 /// then each word as bash's `set -x` prints it. A word stays bare unless it is
@@ -8,10 +9,11 @@ use crate::remote_script::sh_quote;
 /// single-quoted with each `'` written as `'\''`. Characters bash quotes are
 /// whitespace, control characters, `'"\|&;()<>!{}*[?]^$` and backquote, `#` as
 /// the first character, and `~` as the first character or after `=` or `:`.
-pub fn command_line(program: &str, args: &[String]) -> String {
-    let words: Vec<String> = std::iter::once(program)
-        .chain(args.iter().map(String::as_str))
-        .map(traced_word)
+/// The line is only shown: what is not valid Unicode appears as U+FFFD.
+pub fn command_line(program: &str, args: &[impl AsRef<OsStr>]) -> String {
+    let words: Vec<String> = std::iter::once(OsStr::new(program))
+        .chain(args.iter().map(AsRef::as_ref))
+        .map(|word| traced_word(&word.to_string_lossy()))
         .collect();
     format!("+ {}", words.join(" "))
 }

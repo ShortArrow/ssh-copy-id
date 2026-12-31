@@ -4,6 +4,7 @@ use ssh_copy_id::app::{self, Environment};
 use ssh_copy_id::cli_args::{self, ArgsError};
 use ssh_copy_id::platform;
 use ssh_copy_id::ssh_process::SystemSsh;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -25,22 +26,15 @@ fn main() -> ExitCode {
     let mut args = Vec::new();
     for arg in std::env::args_os().skip(1) {
         match arg.into_string() {
-            Ok(arg) => args.push(arg),
-            Err(arg) => {
-                eprintln!("ssh-copy-id: ERROR: argument is not valid Unicode: {arg:?}");
-                return ExitCode::from(1);
-            }
+            Ok(arg) => args.push(OsString::from(arg)),
+            Err(arg) => return refuse(&ArgsError::NotUnicode(arg)),
         }
     }
     let read_file = |path: &std::path::Path| std::fs::read(path);
     let invocation =
         match cli_args::parse(&args, &|argument| names_a_key_file(argument, &read_file)) {
             Ok(invocation) => invocation,
-            Err(error) => {
-                eprint!("{}", preamble(&error));
-                eprintln!("{USAGE}");
-                return ExitCode::from(1);
-            }
+            Err(error) => return refuse(&error),
         };
     platform::outlive_interrupts();
     let exists = |path: &std::path::Path| path.exists();
@@ -76,7 +70,17 @@ fn main() -> ExitCode {
     ExitCode::from(u8::try_from(status).unwrap_or(1))
 }
 
-/// The text printed to stderr before the usage, in upstream's form where upstream
+/// Reports `error` on stderr, with the usage except for an argument that is not
+/// valid Unicode, and returns exit status 1.
+fn refuse(error: &ArgsError) -> ExitCode {
+    eprint!("{}", preamble(error));
+    if !matches!(error, ArgsError::NotUnicode(_)) {
+        eprintln!("{USAGE}");
+    }
+    ExitCode::from(1)
+}
+
+/// The text `refuse` prints first, in upstream's form where upstream
 /// rejects the same arguments: nothing for `-h`, `-?` and a missing destination,
 /// bash's `getopts` line for an unknown letter or a missing value, and
 /// upstream's blank lines around a repeated `-i` and a missing hostname.
@@ -91,19 +95,29 @@ fn preamble(error: &ArgsError) -> String {
             between_blank_lines("-i option must not be specified more than once")
         }
         ArgsError::MissingHostname(argument) => between_blank_lines(&format!(
-            "Missing hostname. Use \"-i -- {argument}\" if you really mean to use this as the hostname"
+            "Missing hostname. Use \"-i -- {}\" if you really mean to use this as the hostname",
+            argument.display()
         )),
-        ArgsError::TooManyArguments(extra) => {
-            before_blank_line(&format!("Too many arguments: {}", extra.join(" ")))
-        }
+        ArgsError::TooManyArguments(extra) => before_blank_line(&format!(
+            "Too many arguments: {}",
+            extra.join(OsStr::new(" ")).display()
+        )),
         ArgsError::Unsupported(flag) => {
             before_blank_line(&format!("option -{flag} is not available in this release"))
         }
-        ArgsError::Unknown(option) => before_blank_line(&format!("unknown option {option}")),
+        ArgsError::Unknown(option) => {
+            before_blank_line(&format!("unknown option {}", option.display()))
+        }
         ArgsError::InvalidTargetOs(value) => before_blank_line(&match value {
-            Some(value) => format!("--target-os must be unix or windows, not '{value}'"),
+            Some(value) => format!(
+                "--target-os must be unix or windows, not '{}'",
+                value.display()
+            ),
             None => "--target-os must be unix or windows".to_string(),
         }),
+        ArgsError::NotUnicode(argument) => {
+            format!("ssh-copy-id: ERROR: argument is not valid Unicode: {argument:?}\n")
+        }
     }
 }
 
@@ -116,7 +130,7 @@ fn before_blank_line(message: &str) -> String {
 }
 
 /// Upstream's `[ -r "$arg" ] && grep -iq ssh "$arg"`: the argument is a readable file containing `ssh` in any case.
-fn names_a_key_file(argument: &str, read_file: &dyn Fn(&Path) -> io::Result<Vec<u8>>) -> bool {
+fn names_a_key_file(argument: &OsStr, read_file: &dyn Fn(&Path) -> io::Result<Vec<u8>>) -> bool {
     read_file(Path::new(argument)).is_ok_and(|content| {
         content
             .windows(3)
@@ -134,25 +148,25 @@ mod tests {
             assert_eq!(path, Path::new("k.pub"));
             Ok(b"ssh-ed25519 AAAA user@laptop\n".to_vec())
         };
-        assert!(names_a_key_file("k.pub", &read));
+        assert!(names_a_key_file(OsStr::new("k.pub"), &read));
     }
 
     #[test]
     fn m02_ssh_is_matched_without_case() {
         let read = |_: &Path| Ok(b"key from SSH agent".to_vec());
-        assert!(names_a_key_file("k", &read));
+        assert!(names_a_key_file(OsStr::new("k"), &read));
     }
 
     #[test]
     fn m03_file_without_ssh_does_not_name_a_key_file() {
         let read = |_: &Path| Ok(b"not a key".to_vec());
-        assert!(!names_a_key_file("host", &read));
+        assert!(!names_a_key_file(OsStr::new("host"), &read));
     }
 
     #[test]
     fn m04_unreadable_argument_does_not_name_a_key_file() {
         let read = |_: &Path| Err(io::Error::from(io::ErrorKind::NotFound));
-        assert!(!names_a_key_file("host", &read));
+        assert!(!names_a_key_file(OsStr::new("host"), &read));
     }
 
     #[test]

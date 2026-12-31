@@ -55,7 +55,7 @@ impl Ssh for SystemSsh {
     /// Runs `ssh` with `stdin` as its standard input.
     fn run(
         &mut self,
-        args: &[String],
+        args: &[OsString],
         stdin: &[u8],
         capture_stderr: bool,
     ) -> io::Result<SshOutput> {
@@ -158,7 +158,7 @@ mod tests {
 
     fn sh(script: &str) -> SshOutput {
         sh_program()
-            .run(&["-c".to_string(), script.to_string()], b"", true)
+            .run(&["-c".into(), script.into()], b"", true)
             .unwrap()
     }
 
@@ -181,8 +181,8 @@ mod tests {
         let output = sh_program()
             .run(
                 &[
-                    "-c".to_string(),
-                    "if [ -p /dev/stderr ]; then echo pipe; else echo other; fi".to_string(),
+                    "-c".into(),
+                    "if [ -p /dev/stderr ]; then echo pipe; else echo other; fi".into(),
                 ],
                 b"",
                 false,
@@ -202,11 +202,7 @@ mod tests {
     #[test]
     fn r05_stdin_carries_the_given_bytes() {
         let output = sh_program()
-            .run(
-                &["-c".to_string(), "cat".to_string()],
-                b"key 1\nkey 2",
-                true,
-            )
+            .run(&["-c".into(), "cat".into()], b"key 1\nkey 2", true)
             .unwrap();
         assert_eq!(output.stdout, b"key 1\nkey 2");
     }
@@ -220,9 +216,9 @@ mod tests {
             .streams_in(&parent)
             .run(
                 &[
-                    "-c".to_string(),
+                    "-c".into(),
                     r#"d=$(dirname "$(readlink /proc/self/fd/0)"); stat -c %a "$d"; dirname "$d"; basename "$d""#
-                        .to_string(),
+                        .into(),
                 ],
                 b"",
                 true,
@@ -262,7 +258,7 @@ mod windows_tests {
         SystemSsh::with_program("cmd")
             .streams_in(parent)
             .run(
-                &["/d".to_string(), "/c".to_string(), script.to_string()],
+                &["/d".into(), "/c".into(), script.into()],
                 b"",
                 capture_stderr,
             )
@@ -294,7 +290,7 @@ mod windows_tests {
         let parent = stream_parent("r10");
         let output = SystemSsh::with_program("findstr")
             .streams_in(&parent)
-            .run(&["key".to_string()], b"key 1\r\nkey 2\r\n", true)
+            .run(&["key".into()], b"key 1\r\nkey 2\r\n", true)
             .unwrap();
         fs::remove_dir(&parent).unwrap();
         assert_eq!(output.stdout, b"key 1\r\nkey 2\r\n");

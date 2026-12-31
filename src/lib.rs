@@ -5,6 +5,7 @@ pub mod cli_args;
 pub mod default_key;
 pub mod installed_check;
 pub mod key_input;
+mod os_bytes;
 pub mod platform;
 pub mod remote_script;
 pub mod result_line;
