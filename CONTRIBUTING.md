@@ -5,8 +5,7 @@
 `main` is the trunk and is always releasable. Every change reaches it through a
 pull request from a short-lived branch, named after its issue when one exists,
 such as `feat/issue-12-result-lines`; the prefixes are `feat/`, `fix/`, `docs/`,
-and `ci/`. The one commit pushed to `main` directly is the version bump that
-cuts a release. The reasons are recorded in the
+and `ci/`. The commits pushed to `main` directly are the version-bump commit that cuts a release and, after it, commits that only fix that release's date in `CHANGELOG.md`. The reasons are recorded in the
 [versioning decision](docs/design.md#versioning-and-release).
 
 Commits are signed. A commit message states why the change was made in one or
@@ -112,7 +111,8 @@ The roles of the documents under `docs/` are listed in
 [docs/README.md](docs/README.md).
 
 - Write primary documentation in English. Keep existing Japanese translations in sync when changing the corresponding English documents.
-- A document without translations, such as `docs/README.md`, links a translated document by its English version only, and a translation links the versions in its own language. Each language version starts with one language line naming every version, the current one unlinked (`English | [日本語](design.jp.md)`), so adding a language changes only those lines. Links to other documents go on a separate line.
+- A document without translations, such as `docs/README.md`, links a translated document by its English version only. A translation links the versions in its own language.
+- Each language version starts with one language line naming every version, the current one unlinked (`English | [日本語](design.jp.md)`). Adding a language changes only those lines. Links to other documents go on a separate line.
 - Keep detailed decisions in the design document. The differences list contains summaries and links, not duplicated explanations of rationale, scope, implementation, or open questions.
 - A decision in the design states the forces it weighs and the alternatives it refuses, each with the reason that still holds, so a later reader can tell whether that reason has expired before keeping or reversing the decision. When a reason stops holding, rewrite the decision.
 - When the design defines a behavior the standards or the OpenSSH documentation leave open, add or update its `U-xx` row in both language versions of [definitions.md](docs/definitions.md), citing the source section.
@@ -173,8 +173,7 @@ pipeline at the version `main` already carries and never publishes to crates.io.
    `Cargo.lock`.
 3. In `CHANGELOG.md`, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` and add an
    empty `[Unreleased]` above it.
-4. Commit and push the bump, the one commit that reaches `main` without a pull
-   request:
+4. Commit and push the bump, which reaches `main` without a pull request:
 
    ```sh
    git add Cargo.toml Cargo.lock CHANGELOG.md
@@ -206,7 +205,5 @@ pipeline at the version `main` already carries and never publishes to crates.io.
 Publishing uses crates.io trusted publishing: the crate's settings on crates.io
 name the repository `ShortArrow/ssh-copy-id` and the workflow `release.yml`, so
 no token is stored. The setting also names the environment `release`, so only an
-approved run can publish. crates.io accepts that setting only for a crate that exists,
-so version 0.0.0 was published once with `cargo login` and `cargo publish`
-using a short-lived token, which was then revoked. A rerun after a partial failure skips the publish when the
+approved run can publish. crates.io accepts a Trusted Publisher only for a crate that already exists, so version 0.0.0 was published once on 2026-10-03 from the owner's account (shown as the publisher on crates.io), not through Trusted Publisher; it has no tag or GitHub release. A rerun after a partial failure skips the publish when the
 version is already on crates.io.
