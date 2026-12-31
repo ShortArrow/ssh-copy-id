@@ -64,4 +64,18 @@ the U rows. Behavioral differences remain indexed in [compatibility](compatibili
 | P01 | Rust CLI behavior versus pinned upstream | Passed for the covered scenarios | [p01_golden.rs](../tests/p01_golden.rs) runs 29 scenarios with both tools against L02 in the CI `linux-fixture` job; every difference left is tagged with its D-xx, STAGE-1.5 (the usage while `-s` is missing), or SHELL reason. |
 | P02 | Option order, `--`, and repeated options compared with the pinned upstream script | Pending | The parser follows upstream's `getopts` loop as read from the script, in the unit tests of [cli_args.rs](../src/cli_args.rs); no golden scenario runs the pinned script with them. Passed when golden scenarios run both tools with options after the destination, `--`, and a repeated `-o`, `-p`, and `-t`, and the differences left are tagged. |
 | P03 | A destination given as an IPv6 address | Pending | No test runs one. Passed when the CLI installs a key on L02 reached as `user@::1`, and as `::1` with `-p`, from both tested Windows clients. |
-| P04 | A key file path that is not UTF-8, on a Unix-like client | Pending | No test runs one. Drive-letter paths on Windows clients are exercised by U01, U02 and `windows_identity_path`. Passed when a Linux test passes `-i` a key file whose name holds a byte that is not UTF-8 and the key is installed and verified on L02. |
+| P04 | A key file path that is not UTF-8, on a Unix-like client | Pending | The goal is not met today because of the known defect ([Known Defects](#known-defects)). Test `n01` in [non_unicode_argument.rs](../tests/non_unicode_argument.rs) pins today's refusal for an argument given as a positional argument; none covers one after `-i`. Drive-letter paths on Windows clients are exercised by U01, U02 and `windows_identity_path`. Passed when a Linux test passes `-i` a key file whose name holds a byte that is not UTF-8 and the key is installed and verified on L02. |
+
+## Known Defects
+
+The tool refuses an argument that is not valid Unicode where upstream passes the
+bytes on to `ssh`. The destination and the `-o`, `-F` and `-p` values reach
+`ssh` as given, in `tests/upstream/ssh-copy-id` lines 147, 156, 184, 187, 189
+and 394. A `-i` name that ends in `.pub` and holds an invalid byte already fails
+in upstream in a UTF-8 locale with GNU `expr`, line 95, while a name without
+`.pub` is found.
+
+P04 is not met. Removing the defect means holding arguments as the operating
+system gives them, including the `-i` key paths that are converted through
+`PathBuf` and `display()`. The decision and reason are in
+[Arguments That Are Not Unicode](design.md#arguments-that-are-not-unicode).

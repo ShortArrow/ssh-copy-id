@@ -4,6 +4,7 @@ use ssh_copy_id::app::{self, Environment};
 use ssh_copy_id::cli_args::{self, ArgsError};
 use ssh_copy_id::platform;
 use ssh_copy_id::ssh_process::SystemSsh;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -22,16 +23,13 @@ This release installs keys on a Unix-like host or for a standard Windows user.
 -s is not available yet.";
 
 fn main() -> ExitCode {
-    let mut args = Vec::new();
-    for arg in std::env::args_os().skip(1) {
-        match arg.into_string() {
-            Ok(arg) => args.push(arg),
-            Err(arg) => {
-                eprintln!("ssh-copy-id: ERROR: argument is not valid Unicode: {arg:?}");
-                return ExitCode::from(1);
-            }
+    let args = match unicode_arguments(std::env::args_os().skip(1)) {
+        Ok(args) => args,
+        Err(arg) => {
+            eprintln!("{}", not_unicode(&arg));
+            return ExitCode::from(1);
         }
-    }
+    };
     let read_file = |path: &std::path::Path| std::fs::read(path);
     let invocation =
         match cli_args::parse(&args, &|argument| names_a_key_file(argument, &read_file)) {
@@ -73,7 +71,21 @@ fn main() -> ExitCode {
         &mut io::stderr(),
     );
     let _ = io::stdout().flush();
-    ExitCode::from(u8::try_from(status).unwrap_or(1))
+    ExitCode::from(exit_status(status))
+}
+
+/// The arguments as text, or the first one that is not valid Unicode.
+fn unicode_arguments(args: impl Iterator<Item = OsString>) -> Result<Vec<String>, OsString> {
+    args.map(OsString::into_string).collect()
+}
+
+fn not_unicode(argument: &OsStr) -> String {
+    format!("ssh-copy-id: ERROR: argument is not valid Unicode: {argument:?}")
+}
+
+/// The run's status as the process exits with it: 1 for one that is not a byte.
+fn exit_status(status: i32) -> u8 {
+    u8::try_from(status).unwrap_or(1)
 }
 
 /// The text printed to stderr before the usage, in upstream's form where upstream
@@ -294,5 +306,61 @@ mod tests {
             USAGE.contains("\n\t--target-os: the destination's OS, instead of detecting it\n"),
             "{USAGE}"
         );
+    }
+
+    /// `a` followed by what no Unicode text holds: a lone surrogate on
+    /// Windows, the byte 0xFF elsewhere.
+    fn not_unicode_argument() -> OsString {
+        not_unicode_after(b'a')
+    }
+
+    /// The letter followed by what no Unicode text holds.
+    fn not_unicode_after(letter: u8) -> OsString {
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStringExt;
+            OsString::from_wide(&[u16::from(letter), 0xD800])
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            OsString::from_vec(vec![letter, 0xFF])
+        }
+    }
+
+    #[test]
+    fn m21_the_first_argument_that_is_not_unicode_is_returned() {
+        let args = [
+            OsString::from("-p"),
+            not_unicode_argument(),
+            not_unicode_after(b'b'),
+        ];
+        assert_eq!(
+            unicode_arguments(args.into_iter()),
+            Err(not_unicode_argument())
+        );
+    }
+
+    #[test]
+    fn m22_an_argument_that_is_not_unicode_is_named_with_its_escape() {
+        let named = if cfg!(windows) {
+            r#""a\u{d800}""#
+        } else {
+            r#""a\xFF""#
+        };
+        let message = not_unicode(&not_unicode_argument());
+        assert!(
+            message.starts_with("ssh-copy-id: ERROR: argument is not valid Unicode: "),
+            "{message}"
+        );
+        assert!(message.ends_with(named), "{message}");
+    }
+
+    #[test]
+    fn m23_a_status_that_is_not_a_byte_exits_1() {
+        assert_eq!(exit_status(0), 0);
+        assert_eq!(exit_status(1), 1);
+        assert_eq!(exit_status(256), 1);
+        assert_eq!(exit_status(-1), 1);
     }
 }

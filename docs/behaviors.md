@@ -18,7 +18,7 @@ test is missing, renamed or not marked `#[test]`, when a *Pinned by* or
 *Differs* cell is not one of the forms above, and when the row ids of a group
 do not run from 01 without a gap or a repeat.
 
-Rows: A 13, C 8, D 11, I 15, K 14, X 4
+Rows: A 14, C 8, D 11, I 15, K 14, X 4
 
 ## Arguments
 
@@ -37,6 +37,7 @@ Rows: A 13, C 8, D 11, I 15, K 14, X 4
 | A-11 | Any state | `--target-os` is anything but `unix` or `windows` | The accepted values are named | `src/cli_args.rs::p41_target_os_other_than_unix_or_windows_is_rejected`<br>`src/main.rs::m17_an_invalid_target_os_names_the_accepted_values` | no |
 | A-12 | Any state | `-f`, `-n`, `-x` stand alone or grouped | Each takes effect; the rest is unchanged | `src/cli_args.rs::p26_force_is_off_unless_given`<br>`src/cli_args.rs::p27_force_before_identity_or_without_it_precedes_the_key_selection`<br>`src/cli_args.rs::p28_force_only_after_identity_follows_the_key_selection`<br>`src/cli_args.rs::p29_dry_run_is_off_unless_given`<br>`src/cli_args.rs::p30_dry_run_alone_or_grouped_leaves_the_rest_unchanged`<br>`src/cli_args.rs::p35_trace_is_off_unless_given`<br>`src/cli_args.rs::p36_trace_alone_or_grouped_leaves_the_rest_unchanged` | no |
 | A-13 | Any state | The destination starts with a dash | It reaches `ssh` after `--` | `src/app.rs::a72_a_destination_starting_with_a_dash_reaches_ssh_after_double_dash`<br>`src/remote_script.rs::s47_target_paths_starting_with_a_dash_are_operands` | no |
+| A-14 | Any state | An argument that is not valid Unicode is given | The destination and the `-o`, `-F` and `-p` values reach `ssh` as given, and a `-i` key path as described in [Arguments That Are Not Unicode](design.md#arguments-that-are-not-unicode) (known defect: the run is refused instead, see [Known Defects](validation.md#known-defects)) | `src/main.rs::m21_the_first_argument_that_is_not_unicode_is_returned`<br>`src/main.rs::m22_an_argument_that_is_not_unicode_is_named_with_its_escape`<br>`tests/non_unicode_argument.rs::n01_an_argument_that_is_not_unicode_is_named_and_the_run_exits_1` | yes |
 
 ## Key selection
 

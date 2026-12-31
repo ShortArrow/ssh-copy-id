@@ -1041,6 +1041,26 @@ its `identityfile` lines against the doubled form. A `${` in the path has no
 escape in OpenSSH and is still expanded. The login hint keeps upstream's form,
 because it is printed, not run. This is difference D-26.
 
+### Arguments That Are Not Unicode
+
+The destination and the `-o`, `-F` and `-p` values should reach `ssh` as the
+operating system gives them, as in upstream, and so should a `-i` key path,
+apart from the `.pub` suffix handling, the `~` expansion and the doubled `%`
+(D-26).
+The refusal matches none of the reasons listed under commitment 2 of the
+design stance, so it is not an allowed difference.
+
+Today the tool holds arguments as text (`String`) from `main` to the call of
+`ssh`. It therefore refuses an argument that is not valid Unicode before
+anything else runs, names the first such argument with escapes, and exits 1.
+
+It refuses rather than replaces the invalid part because a replaced name could
+point to another host or path. This refusal is a known defect listed in the
+[validation plan](validation.md#known-defects).
+
+Whether a lone surrogate in a Windows argument reaches `ssh.exe` unchanged once
+arguments are carried through is an open question ([open questions](open-questions.md)).
+
 ## SFTP Mode
 
 SFTP v3 provides `SSH_FXF_APPEND`. When using an API that supports appending, do
