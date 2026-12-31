@@ -243,6 +243,12 @@ mod tests {
     const KEY_B: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB== b@host";
     static NEXT: AtomicUsize = AtomicUsize::new(0);
 
+    /// How long one run of the script may take before the test calls it hung.
+    /// The limit only ends a hang; a run alone takes seconds on a host where
+    /// starting a process is slow, and several times that while other tests or
+    /// builds share the host.
+    const SCRIPT_DEADLINE: Duration = Duration::from_secs(120);
+
     /// A home directory for one run, and the only directory on the script's
     /// `PATH` when the run must not find some tools.
     struct Home(PathBuf, Option<PathBuf>);
@@ -340,11 +346,11 @@ mod tests {
                 .expect("sh must be on PATH for these tests");
             use std::io::Write;
             child.stdin.take().unwrap().write_all(&stdin).unwrap();
-            let deadline = Instant::now() + Duration::from_secs(20);
+            let deadline = Instant::now() + SCRIPT_DEADLINE;
             while child.try_wait().unwrap().is_none() {
                 if Instant::now() > deadline {
                     let _ = child.kill();
-                    panic!("the script did not finish within 20 s");
+                    panic!("the script did not finish within {SCRIPT_DEADLINE:?}");
                 }
                 std::thread::sleep(Duration::from_millis(20));
             }
@@ -1464,6 +1470,69 @@ mod tests {
         );
     }
 
+    #[test]
+    fn s53_a_last_line_without_a_newline_is_written_with_one_and_counted() {
+        let home = Home::new();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n{KEY_B}"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Installed,
+                keys: vec![
+                    added(1, b".ssh/authorized_keys"),
+                    added(2, b".ssh/authorized_keys"),
+                ],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh/authorized_keys")).unwrap(),
+            format!("{KEY_A}\n{KEY_B}\n")
+        );
+    }
+
+    /// Puts a `restorecon` first on the script's `PATH` that writes its
+    /// arguments, one per line, to `restorecon.args` in the home directory.
+    fn with_recording_restorecon(home: &Home) -> &'static str {
+        fs::create_dir_all(home.file("bin")).unwrap();
+        fs::write(
+            home.file("bin/restorecon"),
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > restorecon.args\n",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(
+                home.file("bin/restorecon"),
+                fs::Permissions::from_mode(0o755),
+            )
+            .unwrap();
+        }
+        "PATH=\"$HOME/bin:$PATH\";"
+    }
+
+    #[test]
+    fn s54_an_added_key_restores_the_labels_of_the_directory_and_the_file() {
+        let home = Home::new();
+        let setup = with_recording_restorecon(&home);
+        let (report, _) = home.run_after(setup, None, &format!("{KEY_A}\n"));
+        assert_eq!(report.outcome, Outcome::Installed);
+        assert_eq!(
+            fs::read_to_string(home.file("restorecon.args")).unwrap(),
+            "-F\n--\n.ssh\n.ssh/authorized_keys\n"
+        );
+    }
+
+    #[test]
+    fn s55_a_run_that_adds_no_key_restores_no_labels() {
+        let home = Home::new();
+        let setup = with_recording_restorecon(&home);
+        fs::create_dir_all(home.file(".ssh/authorized_keys")).unwrap();
+        let (report, _) = home.run_after(setup, None, &format!("{KEY_A}\n"));
+        assert_eq!(report.outcome, Outcome::Unchanged);
+        assert!(!home.file("restorecon.args").exists());
+    }
+
     #[cfg(unix)]
     #[test]
     fn h04_missing_final_newline_is_added_without_od() {
@@ -1578,5 +1647,50 @@ mod tests {
         std::os::unix::fs::symlink(&target, home.file("link")).unwrap();
         drop(home);
         assert_eq!(mode_of(target), 0o644);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn g02_given_ssh_is_a_file_when_installing_then_the_key_fails_and_the_file_is_kept() {
+        let home = Home::new();
+        fs::write(home.file(".ssh"), "not a directory\n").unwrap();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Unchanged,
+                keys: vec![failed(1, b".ssh/authorized_keys")],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh")).unwrap(),
+            "not a directory\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn g03_given_the_target_is_a_symlink_when_installing_then_the_file_it_points_to_gets_the_key() {
+        let home = Home::new();
+        fs::create_dir_all(home.file(".ssh")).unwrap();
+        fs::write(home.file("elsewhere"), format!("{KEY_B}\n")).unwrap();
+        std::os::unix::fs::symlink(home.file("elsewhere"), home.file(".ssh/authorized_keys"))
+            .unwrap();
+        let (report, _) = home.run(None, &format!("{KEY_A}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Installed,
+                keys: vec![added(1, b".ssh/authorized_keys")],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file("elsewhere")).unwrap(),
+            format!("{KEY_B}\n{KEY_A}\n")
+        );
+        let kind = fs::symlink_metadata(home.file(".ssh/authorized_keys"))
+            .unwrap()
+            .file_type();
+        assert!(kind.is_symlink());
     }
 }
