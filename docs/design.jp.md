@@ -145,7 +145,7 @@ alias ssh-copy-id=ssh-copy-id-rs
 - リリースは `main` 上の署名付き注釈付きタグ `vX.Y.Z` とし、`git tag -s` で作って `git tag -v` で確かめる。`v0.0.1-pre` のように `-` を含むタグはプレリリースとし、これも署名する。プレリリースはcrates.ioへ公開せずにリリース手順を試すために使う。`-` を含むタグでは公開のジョブを必ず飛ばす。crates.ioでは一度公開した版番号を再利用できないためだ。プレリリースは、版を上げるコミットを作らず、`main` にある版のまま付ける。リリースのワークフローは、どのタグも `main` 上にあることと、正式版のタグが `Cargo.toml` の版と一致することを確かめる。
 - `CHANGELOG.md` はKeep a Changelogの形式にする。利用者に見える変更は `[Unreleased]` に項目を足し、リリースでその見出しを版番号と日付に変える。項目には、追加・変更した差異のIDを書く。
 - `release.yml` では、Linux・Windows・macOSのテストとLinux環境の統合テストを関門にし、ビルド、GitHubのリリース、OIDCによるTrusted Publishingでのcrates.ioへの公開を行う。GitHubのリリースには `ssh-copy-id.exe`・`LICENSE-MIT`・`LICENSE-APACHE`・`README.md` を入れた `ssh-copy-id-x86_64-pc-windows-msvc.zip` を1つ載せ、他のターゲットは対応したときに加える。`.cargo/config.toml` でWindows MSVCターゲットのCランタイムを静的リンクし、手元のホストにVisual C++ランタイムがなくても実行できるようにする（`windows_binary` b01）。ビルドの来歴は、リポジトリが公開されている間だけ証明する。パッケージは `ShortArrow.ssh-copy-id` として winget にも公開し、マニフェストはリリースごとに手で書く。リリースのチェックリストは `CONTRIBUTING.md` に置く。クレートはMITまたはApache-2.0のデュアルライセンスとする。クレート名は `ssh-copy-id` とする。crates.ioのAPIは2026-09-30と2026-10-01に、`ssh-copy-id` と `ssh-copy-id-rs` に対して404を返した。
-- 版0.0.0は、クレート名を確保するためだけに存在する。短命なトークンを使った手元の `cargo publish` で一度公開した。crates.ioは既に存在するクレートにしかTrusted Publisherを登録できないためだ。0.0.0にはタグもGitHubのリリースもない。
+- 版0.0.0は、クレート名を確保するためだけに存在する。2026年10月3日に所有者のアカウントから一度だけ公開し、レジストリにはそのアカウントが公開者として表示される。Trusted Publisher経由ではない。crates.ioは、すでに存在するクレートに対してのみTrusted Publisherを受け付ける。タグもGitHubリリースもない。
 
 ## Linux版との互換性
 
