@@ -850,20 +850,21 @@ OpenSSHは鍵のファイルのパスにある `%d` や `%h` などの記号を�
 
 本ツールは、有効なUnicodeでない引数を、ほかの処理を始める前に拒否する。
 最初の該当する引数を挙げ、`ssh-copy-id: ERROR: argument is not valid Unicode: `
-に続けてその引数をエスケープ表記（たとえば `"a\xFF"`）で出力し、終了コード1で終わる
+に続けてその引数をエスケープ表記（Unixではたとえば `"a\xFF"`、Windowsでは
+単独のサロゲートに対して `"a\u{d800}"` のような表記）で出力し、終了コード1で終わる
 （`src/main.rs` の試験 `m21_the_first_argument_that_is_not_unicode_is_returned` と
-`m22_an_argument_that_is_not_unicode_is_named_with_its_escape`、および
-`tests/non_unicode_argument.rs` の試験
-`n01_an_argument_that_is_not_unicode_is_named_and_the_run_exits_1`）。上流の
-`ssh-copy-id` はシェルスクリプトで、オプションを `getopts` で、接続先を `"$*"` で
-読み、エンコーディングを確かめずに `ssh` に渡す（`tests/upstream/ssh-copy-id` の
-121・184・189・394行目）。UTF-8ロケールでは、`-i` のファイル名の末尾が `.pub` かを
-確かめる判定（95行目）が不正なバイトを含む名前に一致しないため、`.pub` をもう一つ
-付けた名前を探す。変える理由: 本ツールは引数をテキストとして扱う。Windowsの引数は
-16ビット単位の列で、UTF-8で符号化できない単独のサロゲートを含み得る。不正な部分を
-置き換えてテキストにすると別のホストやパスを指し得るため、代わりに拒否する。有効な
-Unicodeでないホストやパスは本ツールでは使えない。そのような引数をそのまま渡すのは
-別の変更になる。これは差異D-27。
+`m22_an_argument_that_is_not_unicode_is_named_with_its_escape`、および `tests/non_unicode_argument.rs` の試験
+`n01_an_argument_that_is_not_unicode_is_named_and_the_run_exits_1`）。上流は
+シェルスクリプトで、オプションを `getopts` で、接続先を `"$*"` で読み、
+接続先と `-o`・`-F`・`-p` の値を、エンコーディングを確かめずに `ssh` に渡す
+（`tests/upstream/ssh-copy-id` の121・147・156・184・187・189・394行目）。GNU exprを使うUTF-8
+ロケールでは、`-i` のファイル名の末尾が `.pub` かを確かめる判定（95行目）が、
+末尾が `.pub` でも不正なバイトを含む名前には一致しないため、その名前に `.pub` を
+もう一つ付けて探す。`.pub` なしで与えた名前は見つかる。変える理由: 本ツールは引数を
+テキストとして扱う。Windowsの引数は16ビット単位の列で、UTF-8で符号化できない
+単独のサロゲートを含み得る。不正な部分を置き換えてテキストにすると別のホストや
+パスを指し得るため、代わりに拒否する。有効なUnicodeでないホストやパスは本ツール
+では使えない。そのような引数をそのまま渡すのは別の変更になる。これは差異D-27。
 
 ## SFTP方式
 

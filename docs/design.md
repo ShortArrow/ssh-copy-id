@@ -1045,22 +1045,25 @@ because it is printed, not run. This is difference D-26.
 
 This tool refuses an argument that is not valid Unicode before anything else
 runs. It writes `ssh-copy-id: ERROR: argument is not valid Unicode: ` followed
-by the argument shown with escapes (for example `"a\xFF"`), naming the first
-such argument, and exits with status 1 (tests
+by the argument shown with escapes (for example `"a\xFF"` on Unix; Windows
+shows `"a\u{d800}"`-style escapes for a lone surrogate), naming the first such
+argument, and exits with status 1 (tests
 `m21_the_first_argument_that_is_not_unicode_is_returned` and
 `m22_an_argument_that_is_not_unicode_is_named_with_its_escape` in `src/main.rs`,
 and `n01_an_argument_that_is_not_unicode_is_named_and_the_run_exits_1` in
-`tests/non_unicode_argument.rs`). Upstream `ssh-copy-id` is a shell script: it
-reads options with `getopts` and the destination with `"$*"`, and passes them to
-`ssh` without checking their encoding (`tests/upstream/ssh-copy-id`, lines 121,
-184, 189 and 394). In a UTF-8 locale, its test for the `.pub` ending of the `-i`
-file name (line 95) does not match a name holding an invalid byte, so it looks
-for the name with a second `.pub`. Reason to differ: this tool handles arguments
-as text; on Windows an argument is a sequence of 16-bit units that can hold a
-lone surrogate, which UTF-8 cannot encode, and replacing the invalid part to
-make it text could name another host or path, so the tool refuses instead. A
-host or path that is not valid Unicode cannot be used with this tool; passing
-such arguments on would be a separate change. This is difference D-27.
+`tests/non_unicode_argument.rs`). Upstream is a shell script; it reads options
+with `getopts` and the destination with `"$*"`, and passes the destination and
+the `-o`, `-F` and `-p` values to `ssh` without checking their encoding
+(`tests/upstream/ssh-copy-id`, lines 121, 147, 156, 184, 187, 189 and 394). In
+a UTF-8 locale with GNU expr, its test for the `.pub` ending of the `-i` file
+name (line 95) does not match a name that ends in `.pub` but holds an invalid
+byte, so it looks for that name with a second `.pub`; a name given without
+`.pub` is found. Reason to differ: this tool handles arguments as text; on
+Windows an argument is a sequence of 16-bit units that can hold a lone
+surrogate, which UTF-8 cannot encode, and replacing the invalid part to make it
+text could name another host or path, so the tool refuses instead. A host or
+path that is not valid Unicode cannot be used with this tool; passing such
+arguments on would be a separate change. This is difference D-27.
 
 ## SFTP Mode
 
