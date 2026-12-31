@@ -17,7 +17,43 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  scope:
+    # Answers whether the change touches anything beyond documents: README,
+    # CHANGELOG, CONTRIBUTING, SECURITY, and Markdown directly in docs/ and
+    # docs/records/. The jobs that build and test (lint, test, linux-fixture,
+    # windows-fixture) wait for the answer and are skipped when it is false.
+    # The docs job always runs. Only a pull request is judged: a push or a
+    # manual run has no base and runs every job, as does an answer that cannot
+    # be worked out or a scope job that fails; only an explicit `false` skips.
+    # The test job is a matrix whose per-system checks are required by the
+    # main ruleset. A matrix job skipped as a whole reports none of them, so
+    # it stays and skips its steps instead.
+    name: What the change touches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.answer.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The paths are read between the pull request base and the head.
+          fetch-depth: 0
+      - name: Examples of the answer
+        run: sh scripts/needs-build.test.sh
+      - name: Answer whether the builds are needed
+        id: answer
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # --no-renames lists both paths of a file moved out of src/; --raw
+          # carries the file modes, so a link or an executable bit is code.
+          changes=$(git diff --no-renames --raw "$BASE" "$GITHUB_SHA" || true)
+          echo "build=$(printf '%s\n' "$changes" | sh scripts/needs-build.sh)" >> "$GITHUB_OUTPUT"
+
   lint:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,6 +93,8 @@ jobs:
           sh scripts/check-docs.sh range "$BASE" "$HEAD_SHA"
 
   test:
+    needs: scope
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,16 +103,21 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ needs.scope.outputs.build != 'false' }}
         with:
           persist-credentials: false
       - name: Install Rust
+        if: ${{ needs.scope.outputs.build != 'false' }}
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
       - name: Test
+        if: ${{ needs.scope.outputs.build != 'false' }}
         run: cargo test --locked
 
   linux-fixture:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -103,6 +146,8 @@ jobs:
         run: cargo test --locked --test p01_golden -- --ignored --nocapture
 
   windows-fixture:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.build != 'false' }}
     # The runner itself is the destination: sshd on 127.0.0.1, one job per
     # sshd default shell. tests/environments/windows/README.md says what the
     # dockur guest checks that this job does not.
