@@ -165,7 +165,7 @@ hex() {
     fi;
 };
 append() {
-    if [ "$wrote" -eq 0 ] && [ -s "$f" ] && [ -n "$(tail -c 1 -- "$f")" ]; then
+    if [ "$wrote" -eq 0 ] && [ -s "$f" ] && [ -n "$(tail -c 1 < "$f")" ]; then
         tried=${tried}0a;
         ( printf '\n' ) >> "$f" || return 1;
     fi;
@@ -181,7 +181,7 @@ restore_group() {
     if [ -z "$now" ]; then [ -z "$base" ]; return; fi;
     [ "$now" -ge "${base:-0}" ] || return 1;
     [ -n "$hexer" ] || return 1;
-    since=$(tail -c +$((${base:-0} + 1)) -- "$f" | hex);
+    since=$(tail -c +$((${base:-0} + 1)) < "$f" | hex);
     case $tried in "$since"*) roll_back "$base" ;; *) return 1 ;; esac;
 };
 n=0;
@@ -1511,6 +1511,39 @@ mod tests {
             fs::read_to_string(home.file(".ssh/authorized_keys")).unwrap(),
             format!("{short}\n{long}\n")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn s57_a_target_file_named_dash_is_a_file_and_not_the_input() {
+        let home = Home::new();
+        fs::write(home.file("-"), "old").unwrap();
+        let (report, _) = home.run(Some("-"), &format!("{KEY_A}\n{KEY_B}\n"));
+        assert_eq!(report.keys, vec![added(1, b"-"), added(2, b"-")]);
+        assert_eq!(
+            fs::read_to_string(home.file("-")).unwrap(),
+            format!("old\n{KEY_A}\n{KEY_B}\n")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn s58_a_failed_write_to_a_target_named_dash_is_rolled_back_and_every_key_fails() {
+        let home = Home::new();
+        let (_, long_key) = existing_and_long_line();
+        let (report, _) = home.run_after(
+            SMALL_FILE_LIMIT,
+            Some("-"),
+            &format!("{long_key}\n{KEY_A}\n{KEY_B}\n"),
+        );
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Unchanged,
+                keys: vec![failed(1, b"-"), failed(2, b"-"), failed(3, b"-")],
+            }
+        );
+        assert!(!home.file("-").exists());
     }
 
     /// Puts a `restorecon` first on the script's `PATH` that writes its

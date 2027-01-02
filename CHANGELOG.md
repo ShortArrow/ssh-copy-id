@@ -15,6 +15,13 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
   (OpenSSH 10.7), so they are
   installed without checking whether the key is already installed, like other
   certificates
+- Fixed `-t -` on Unix destinations: `tail` could take the name `-` as stdin,
+  and now reads the target file through redirection. With a non-empty file,
+  keys after the first input line were neither written nor reported, and a key
+  could be joined to an unterminated last line. After a failed write, the
+  rollback could remove a line another process had added or, if the file was
+  absent or empty, leave a partly written key and lose the report of later
+  keys. Other dash-prefixed filenames were unaffected.
 
 ### Changed
 
