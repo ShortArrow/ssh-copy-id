@@ -1503,6 +1503,26 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn s58_a_failed_write_to_a_target_named_dash_is_rolled_back_and_every_key_fails() {
+        let home = Home::new();
+        let (_, long_key) = existing_and_long_line();
+        let (report, _) = home.run_after(
+            SMALL_FILE_LIMIT,
+            Some("-"),
+            &format!("{long_key}\n{KEY_A}\n{KEY_B}\n"),
+        );
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Unchanged,
+                keys: vec![failed(1, b"-"), failed(2, b"-"), failed(3, b"-")],
+            }
+        );
+        assert!(!home.file("-").exists());
+    }
+
     /// Puts a `restorecon` first on the script's `PATH` that writes its
     /// arguments, one per line, to `restorecon.args` in the home directory.
     fn with_recording_restorecon(home: &Home) -> &'static str {

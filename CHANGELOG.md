@@ -10,12 +10,12 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ### Fixed
 
-- Fixed installation when `-t -` targets the file `-` on a Unix destination:
-  `tail -c 1 -- "$f"` consumed keys from standard input, so keys after the
-  first were missed and the first key could be appended to an existing
-  unterminated last line without a line break; the script now passes the file
-  to `tail` through input redirection. This affected releases from 0.0.1
-  onward; other dash-prefixed names were unaffected.
+- Fixed `-t -` on Unix when the existing target file was non-empty: only the
+  first input line was read, keys after it were lost, and a key could be
+  appended without a line break. Rollback could also truncate another
+  process's line or leave a partly written key. The script now redirects the
+  target file into `tail` in both places; other dash-prefixed names were not
+  affected.
 
 ### Changed
 
