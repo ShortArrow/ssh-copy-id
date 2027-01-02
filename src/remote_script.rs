@@ -1490,6 +1490,19 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn s57_a_target_file_named_dash_is_a_file_and_not_the_input() {
+        let home = Home::new();
+        fs::write(home.file("-"), "old").unwrap();
+        let (report, _) = home.run(Some("-"), &format!("{KEY_A}\n{KEY_B}\n"));
+        assert_eq!(report.keys, vec![added(1, b"-"), added(2, b"-")]);
+        assert_eq!(
+            fs::read_to_string(home.file("-")).unwrap(),
+            format!("old\n{KEY_A}\n{KEY_B}\n")
+        );
+    }
+
     /// Puts a `restorecon` first on the script's `PATH` that writes its
     /// arguments, one per line, to `restorecon.args` in the home directory.
     fn with_recording_restorecon(home: &Home) -> &'static str {
