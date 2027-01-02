@@ -265,3 +265,17 @@ fn o6_a_crlf_key_file_is_sent_as_given_and_the_key_logs_in() {
     );
     assert!(fixture.logs_in_with(&key));
 }
+
+#[test]
+#[ignore = "needs the L03 fixture image"]
+fn o7_a_target_file_named_dash_gets_its_key_on_a_new_line_after_a_missing_final_newline() {
+    let fixture = OpenWrt::start();
+    assert!(fixture.exec("printf 'existing' > /root/-").status.success());
+    let key = keygen(&fixture.work, "new", "new@test");
+    let run = fixture.copy_id(&key, &["-t", "-"]);
+    assert_eq!(run.status.code(), Some(0), "{}", text(&run.stderr));
+    assert_eq!(
+        fixture.read("/root/-"),
+        format!("existing\n{}", public_entry(&key))
+    );
+}
