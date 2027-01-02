@@ -661,8 +661,8 @@ differ: a change the user did not ask for. Several keys are installed only when
 they come from the agent, and each of them is checked alone. This is difference
 D-21.
 
-Certificate lines, whose type ends in `-cert-v01@openssh.com`, and
-`cert-authority` lines are passed through as upstream does. sshd does not accept
+Certificate lines, whose type ends in `-cert-v01@openssh.com` (or in `-cert` for
+the `ssh-mldsa` types), and `cert-authority` lines are passed through as upstream does. sshd does not accept
 a certificate line in an authorized-keys file for login, so for such a selected
 key the installed-key check and the post-installation verification make no
 connection and report Inconclusive with that reason. This is not a difference.
