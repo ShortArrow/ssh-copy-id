@@ -1097,6 +1097,29 @@ identityfile ~/.ssh/agent_key
     }
 
     #[test]
+    fn e08_a_post_quantum_certificate_type_without_the_vendor_suffix_is_a_certificate() {
+        for key_type in ["ssh-mldsa44-ed25519-cert", "ssh-mldsa87-p384-cert"] {
+            let line = format!("# laptop\n{key_type} AAAA me\n");
+            assert!(is_certificate(line.as_bytes()), "{key_type}");
+        }
+    }
+
+    #[test]
+    fn e09_a_post_quantum_certificate_after_options_is_a_certificate() {
+        assert!(is_certificate(
+            b"command=\"echo a b\",restrict ssh-mldsa44-ed25519-cert AAAA\n"
+        ));
+    }
+
+    #[test]
+    fn e10_a_post_quantum_plain_key_is_not_a_certificate() {
+        for key_type in ["ssh-mldsa44-ed25519", "ssh-mldsa87-p384"] {
+            let line = format!("{key_type} AAAA me\n");
+            assert!(!is_certificate(line.as_bytes()), "{key_type}");
+        }
+    }
+
+    #[test]
     fn e03_a_certificate_after_options_is_a_certificate() {
         assert!(is_certificate(
             b"command=\"echo a b\",restrict ecdsa-sha2-nistp256-cert-v01@openssh.com AAAA\n"
