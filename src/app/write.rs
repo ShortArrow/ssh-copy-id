@@ -10,6 +10,7 @@ use crate::remote_script::{TargetPath, install_command, install_input};
 use crate::result_line::{Outcome, parse_report};
 use crate::shell_family::{self, PROBE_COMMAND, ShellFamily};
 use crate::windows_script::{windows_install_command, windows_install_input};
+use std::ffi::{OsStr, OsString};
 
 const UNCONNECTED_FAMILY: &str =
     "ssh exited with status 255 before the shell family was detected; nothing was written";
@@ -27,7 +28,7 @@ pub(super) struct Install<'a> {
     /// The `-t` path, or `None` for the default target.
     pub(super) target: Option<&'a TargetPath>,
     /// The arguments every `ssh` run of the invocation shares.
-    pub(super) common: &'a [String],
+    pub(super) common: &'a [OsString],
 }
 
 /// Detects the destination's shell family, then sends `text`, holding `sent`
@@ -109,7 +110,7 @@ fn detect_family(
     ssh: &mut dyn Ssh,
     invocation: &Invocation,
     env: &Environment,
-    common: &[String],
+    common: &[OsString],
 ) -> Result<ShellFamily, Stop> {
     if let Some(family) = invocation.target_os {
         return Ok(family);
@@ -127,11 +128,11 @@ fn detect_family(
 /// The arguments of a run that sends `command` to `destination` without a
 /// terminal: `RequestTTY=no` before the shared `common` arguments, so the user's
 /// `-o` cannot turn it back on for that run.
-fn remote_command_args(common: &[String], destination: &str, command: String) -> Vec<String> {
-    let mut args = vec!["-o".to_string(), "RequestTTY=no".to_string()];
+fn remote_command_args(common: &[OsString], destination: &OsStr, command: String) -> Vec<OsString> {
+    let mut args = vec!["-o".into(), "RequestTTY=no".into()];
     args.extend(common.iter().cloned());
     push_destination(&mut args, destination);
-    args.push(command);
+    args.push(command.into());
     args
 }
 

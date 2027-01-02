@@ -15,6 +15,7 @@ use crate::trace::command_line;
 use crate::windows_script::ADMIN_KEY_FILE;
 use key_selection::{HintIdentity, SelectedKey, Selection, select_keys};
 use std::cell::RefCell;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use write::{Install, Written, write_keys};
@@ -40,8 +41,12 @@ pub struct SshOutput {
 pub trait Ssh {
     /// Runs `ssh` with `args` and writes `stdin` to it. When `capture_stderr` is
     /// false, stderr goes to the user and `SshOutput::stderr` is empty.
-    fn run(&mut self, args: &[String], stdin: &[u8], capture_stderr: bool)
-    -> io::Result<SshOutput>;
+    fn run(
+        &mut self,
+        args: &[OsString],
+        stdin: &[u8],
+        capture_stderr: bool,
+    ) -> io::Result<SshOutput>;
 
     /// Runs `ssh-add -L`, which lists the agent's public keys, with stdout and stderr captured.
     fn list_agent_keys(&mut self) -> io::Result<SshOutput>;
@@ -156,7 +161,7 @@ struct Traced<'s, 'r, 'w> {
 }
 
 impl Traced<'_, '_, '_> {
-    fn announce(&self, program: &str, args: &[String]) {
+    fn announce(&self, program: &str, args: &[OsString]) {
         if let Some(err) = self.trace {
             let _ = writeln!(err.borrow_mut(), "{}", command_line(program, args));
         }
@@ -166,7 +171,7 @@ impl Traced<'_, '_, '_> {
 impl Ssh for Traced<'_, '_, '_> {
     fn run(
         &mut self,
-        args: &[String],
+        args: &[OsString],
         stdin: &[u8],
         capture_stderr: bool,
     ) -> io::Result<SshOutput> {
@@ -175,7 +180,7 @@ impl Ssh for Traced<'_, '_, '_> {
     }
 
     fn list_agent_keys(&mut self) -> io::Result<SshOutput> {
-        self.announce("ssh-add", &["-L".to_string()]);
+        self.announce("ssh-add", &["-L".into()]);
         self.ssh.list_agent_keys()
     }
 }
@@ -382,9 +387,9 @@ fn announce_batch_mode(env: &Environment, err: &mut dyn Write) {
 /// Ends the options with `--` and adds `destination`, so a destination
 /// starting with `-` is a host name to `ssh`, never an option such as
 /// `-oProxyCommand=…` (D-25).
-fn push_destination(args: &mut Vec<String>, destination: &str) {
-    args.push("--".to_string());
-    args.push(destination.to_string());
+fn push_destination(args: &mut Vec<OsString>, destination: &OsStr) {
+    args.push("--".into());
+    args.push(destination.to_os_string());
 }
 
 /// Runs `ssh -V` and warns when the client is not one the fixtures have tested.
@@ -393,7 +398,7 @@ fn warn_about_an_untested_client(
     env: &Environment,
     err: &mut dyn Write,
 ) -> Result<(), String> {
-    let version = run_ssh(ssh, &["-V".to_string()], b"", true)?;
+    let version = run_ssh(ssh, &["-V".into()], b"", true)?;
     stop_if_interrupted(env, NOTHING_WRITTEN)?;
     let version_line = String::from_utf8_lossy(&version.stderr)
         .lines()
@@ -417,16 +422,16 @@ fn warn_about_an_untested_client(
 fn other_candidates(
     ssh: &mut dyn Ssh,
     env: &Environment,
-    common: &[String],
-    destination: &str,
-    identity: &str,
+    common: &[OsString],
+    destination: &OsStr,
+    identity: &Path,
 ) -> Result<Vec<String>, String> {
     let mut config_args = vec![
-        "-G".to_string(),
-        "-i".to_string(),
+        "-G".into(),
+        "-i".into(),
         identity_argument(identity),
-        "-o".to_string(),
-        "IdentitiesOnly=yes".to_string(),
+        "-o".into(),
+        "IdentitiesOnly=yes".into(),
     ];
     config_args.extend(common.iter().cloned());
     push_destination(&mut config_args, destination);
@@ -522,26 +527,26 @@ fn stop_if_interrupted(env: &Environment, message: &str) -> Result<(), String> {
     }
 }
 
-fn common_args(invocation: &Invocation, env: &Environment) -> Vec<String> {
-    let mut args = vec!["-a".to_string(), "-x".to_string()];
+fn common_args(invocation: &Invocation, env: &Environment) -> Vec<OsString> {
+    let mut args = vec!["-a".into(), "-x".into()];
     if batch_mode(env) {
-        args.push("-o".to_string());
-        args.push("BatchMode=yes".to_string());
+        args.push("-o".into());
+        args.push("BatchMode=yes".into());
     }
     if let Some(port) = &invocation.port {
-        args.push("-p".to_string());
+        args.push("-p".into());
         args.push(port.clone());
     }
     for option in &invocation.ssh_options {
         let (flag, value) = flag_and_value(option);
-        args.push(flag.to_string());
-        args.push(value.to_string());
+        args.push(flag.into());
+        args.push(value.to_os_string());
     }
     args
 }
 
 /// The `ssh` flag that passes `option` on, and its value.
-fn flag_and_value(option: &SshOption) -> (&'static str, &str) {
+fn flag_and_value(option: &SshOption) -> (&'static str, &OsStr) {
     match option {
         SshOption::Option(value) => ("-o", value),
         SshOption::Config(value) => ("-F", value),
@@ -561,45 +566,50 @@ fn login_command(invocation: &Invocation, identity: HintIdentity) -> String {
         HintIdentity::Bare => words.push("-i".to_string()),
         HintIdentity::Named(identity) => {
             words.push("-i".to_string());
-            words.push(identity.to_string());
+            words.push(identity.display().to_string());
         }
     }
     if let Some(port) = &invocation.port {
         words.push("-p".to_string());
-        words.push(port.clone());
+        words.push(port.display().to_string());
     }
     for option in &invocation.ssh_options {
         let (flag, value) = flag_and_value(option);
         words.push(flag.to_string());
-        words.push(sh_quote(value));
+        words.push(sh_quote(&value.to_string_lossy()));
     }
-    words.push(sh_quote(&invocation.destination));
+    words.push(sh_quote(&invocation.destination.to_string_lossy()));
     words.join(" ")
 }
 
-fn probe_args(identity: &str, log: &Path, common: &[String], destination: &str) -> Vec<String> {
-    let log = log.display().to_string();
-    let identity = identity_argument(identity);
-    let mut args: Vec<String> = [
-        "-i",
-        &identity,
-        "-E",
-        &log,
-        "-o",
-        "ControlPath=none",
-        "-o",
-        "LogLevel=VERBOSE",
-        "-o",
-        "PreferredAuthentications=publickey",
-        "-o",
-        "IdentitiesOnly=yes",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
+fn probe_args(
+    identity: &Path,
+    log: &Path,
+    common: &[OsString],
+    destination: &OsStr,
+) -> Vec<OsString> {
+    let mut args = vec![
+        "-i".into(),
+        identity_argument(identity),
+        "-E".into(),
+        log.into(),
+    ];
+    args.extend(
+        [
+            "-o",
+            "ControlPath=none",
+            "-o",
+            "LogLevel=VERBOSE",
+            "-o",
+            "PreferredAuthentications=publickey",
+            "-o",
+            "IdentitiesOnly=yes",
+        ]
+        .map(OsString::from),
+    );
     args.extend(common.iter().cloned());
     push_destination(&mut args, destination);
-    args.push("exit".to_string());
+    args.push("exit".into());
     args
 }
 
@@ -607,7 +617,7 @@ fn probe_args(identity: &str, log: &Path, common: &[String], destination: &str) 
 fn check(
     ssh: &mut dyn Ssh,
     env: &Environment,
-    args: &[String],
+    args: &[OsString],
     log: &Path,
     others: &[String],
 ) -> Result<CheckResult, String> {
@@ -628,7 +638,7 @@ fn check(
 
 fn run_ssh(
     ssh: &mut dyn Ssh,
-    args: &[String],
+    args: &[OsString],
     stdin: &[u8],
     capture_stderr: bool,
 ) -> Result<SshOutput, String> {
@@ -660,10 +670,11 @@ fn unopenable(file: &str, error: &io::Error) -> Stop {
 
 /// Upstream's report of a private key file that cannot be opened, with its
 /// hint that `-f` installs the public key file without it.
-fn unopenable_private_key(private_key: &str, public_key: &str, error: &io::Error) -> Stop {
+fn unopenable_private_key(private_key: &Path, public_key: &str, error: &io::Error) -> Stop {
     Stop::ErrorAfterBlankLine(format!(
-        "failed to open ID file '{private_key}': {}\n\
+        "failed to open ID file '{}': {}\n\
          \t(to install the contents of '{public_key}' anyway, look at the -f option)",
+        private_key.display(),
         reason(error)
     ))
 }
@@ -699,7 +710,6 @@ mod tests {
     use crate::windows_script::{windows_install_command, windows_install_input};
     use std::cell::{Cell, RefCell};
     use std::collections::{HashMap, HashSet};
-    use std::ffi::OsString;
     use std::rc::Rc;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -836,10 +846,14 @@ mod tests {
     impl Ssh for FakeSsh {
         fn run(
             &mut self,
-            args: &[String],
+            args: &[OsString],
             stdin: &[u8],
             capture_stderr: bool,
         ) -> io::Result<SshOutput> {
+            let args = &args
+                .iter()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<String>>();
             self.calls
                 .push((args.to_vec(), stdin.to_vec(), capture_stderr));
             if self.interrupt_during == Some(self.calls.len() - 1) {

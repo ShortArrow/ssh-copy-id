@@ -1,6 +1,8 @@
 //! The installed-key check: which identities could answer the probe, and what the probe's result means.
 
 use crate::key_input::key_lines;
+use crate::os_bytes;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// The result of checking whether the selected key is already installed.
@@ -54,16 +56,17 @@ pub const TESTED_CLIENTS: [&str; 3] = [
 /// `<selected>-cert.pub` or `<selected>-cert`, is a candidate when it exists.
 pub fn other_candidates_matching(
     config: &str,
-    selected: &str,
+    selected: impl AsRef<Path>,
     home: &Path,
     exists: &dyn Fn(&Path) -> bool,
     same_file: &dyn Fn(&Path, &Path) -> bool,
 ) -> Vec<String> {
+    let selected = selected.as_ref();
     let is_selected = |value: &str| {
-        value == identity_argument(selected)
-            || (is_expandable(value) && same_file(&expand(home, value), Path::new(selected)))
+        identity_argument(selected) == *value
+            || (is_expandable(value) && same_file(&expand(home, value.as_ref()), selected))
     };
-    let is_present = |value: &str| !is_expandable(value) || exists(&expand(home, value));
+    let is_present = |value: &str| !is_expandable(value) || exists(&expand(home, value.as_ref()));
     let is_identity_present =
         |value: &str| is_present(value) || is_present(&format!("{value}.pub"));
     let mut others = Vec::new();
@@ -87,10 +90,14 @@ pub fn other_candidates_matching(
     }
     let own_certificate = ["-cert.pub", "-cert"]
         .iter()
-        .map(|suffix| format!("{selected}{suffix}"))
+        .map(|suffix| {
+            let mut path = selected.as_os_str().to_os_string();
+            path.push(suffix);
+            path
+        })
         .find(|path| exists(&expand(home, path)));
     if let Some(own_certificate) = own_certificate {
-        others.push(format!("certificate {own_certificate}"));
+        others.push(format!("certificate {}", own_certificate.display()));
     }
     others
 }
@@ -99,16 +106,16 @@ pub fn other_candidates_matching(
 ///
 /// OpenSSH expands `%` tokens in an identity file path, and `%%` stands for `%`.
 /// A `${` in `path` has no escape and is still expanded.
-pub fn identity_argument(path: &str) -> String {
-    path.replace('%', "%%")
+pub fn identity_argument(path: impl AsRef<OsStr>) -> OsString {
+    os_bytes::doubling(path.as_ref(), b'%')
 }
 
 fn is_expandable(value: &str) -> bool {
     !value.contains('%') && !value.contains("${")
 }
 
-fn expand(home: &Path, value: &str) -> PathBuf {
-    match value.strip_prefix("~/") {
+fn expand(home: &Path, value: &OsStr) -> PathBuf {
+    match os_bytes::strip_prefix(value, "~/") {
         Some(rest) => home.join(rest),
         None => PathBuf::from(value),
     }
@@ -1014,7 +1021,7 @@ identityfile ~/.ssh/agent_key
     #[test]
     fn c13_the_selected_identity_as_passed_with_percent_doubled_is_not_a_candidate() {
         let selected = "C:/keys 100%b/sel";
-        let config = format!("identityfile {}\n", identity_argument(selected));
+        let config = format!("identityfile {}\n", identity_argument(selected).display());
         assert_eq!(identity_argument(selected), "C:/keys 100%%b/sel");
         assert!(
             other_candidates_matching(
