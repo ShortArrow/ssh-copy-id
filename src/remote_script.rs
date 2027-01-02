@@ -1492,6 +1492,29 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn s59_post_quantum_public_key_lines_are_installed_whole() {
+        let home = Home::new();
+        let short = format!("ssh-mldsa44-ed25519 {} me@here", "A".repeat(1828));
+        let long = format!("ssh-mldsa87-p384 {} me@here", "A".repeat(3624));
+        let (report, _) = home.run(None, &format!("{short}\n{long}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Installed,
+                keys: vec![
+                    added(1, b".ssh/authorized_keys"),
+                    added(2, b".ssh/authorized_keys"),
+                ],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh/authorized_keys")).unwrap(),
+            format!("{short}\n{long}\n")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn s57_a_target_file_named_dash_is_a_file_and_not_the_input() {
         let home = Home::new();
         fs::write(home.file("-"), "old").unwrap();

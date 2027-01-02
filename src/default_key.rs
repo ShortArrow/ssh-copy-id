@@ -99,6 +99,33 @@ mod tests {
     }
 
     #[test]
+    fn d07_the_names_openssh_10_7_gives_its_new_keys_are_candidates() {
+        for name in [
+            "id_mldsa44_ed25519.pub",
+            "id_mldsa87_p384.pub",
+            "id_ecdsa384_sk.pub",
+        ] {
+            assert_eq!(
+                newest(&[("id_ed25519.pub", 10), (name, 20)]),
+                Some(name.into()),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn d08_a_post_quantum_certificate_file_is_not_a_candidate() {
+        assert_eq!(
+            newest(&[
+                ("id_mldsa44_ed25519.pub", 10),
+                ("id_mldsa44_ed25519-cert.pub", 20),
+                ("id_mldsa87_p384-cert.pub", 30),
+            ]),
+            Some("id_mldsa44_ed25519.pub".into())
+        );
+    }
+
+    #[test]
     fn d06_subsecond_differences_count() {
         let mut list = entries(&[("id_a.pub", 20), ("id_b.pub", 20)]);
         list[1].1 += Duration::from_micros(1);

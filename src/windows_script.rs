@@ -627,6 +627,28 @@ mod tests {
         }
 
         #[test]
+        fn w50_post_quantum_public_key_lines_are_installed_whole() {
+            let profile = Profile::new();
+            let short = format!("ssh-mldsa44-ed25519 {} me@here", "A".repeat(1828));
+            let long = format!("ssh-mldsa87-p384 {} me@here", "A".repeat(3624));
+            let (report, _) = profile.run(format!("{short}\n{long}\n").as_bytes());
+            assert_eq!(
+                report,
+                Report {
+                    outcome: Outcome::Installed,
+                    keys: vec![
+                        key(1, KeyStatus::Added, DEFAULT_PATH),
+                        key(2, KeyStatus::Added, DEFAULT_PATH),
+                    ],
+                }
+            );
+            assert_eq!(
+                fs::read_to_string(profile.keys()).unwrap(),
+                format!("{short}\n{long}\n")
+            );
+        }
+
+        #[test]
         fn w43_an_administrator_s_created_target_allows_system_and_administrators_only() {
             let profile = Profile::new();
             let (_, _, stderr) = profile.run_target(
