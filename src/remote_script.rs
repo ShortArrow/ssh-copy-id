@@ -165,7 +165,7 @@ hex() {
     fi;
 };
 append() {
-    if [ "$wrote" -eq 0 ] && [ -s "$f" ] && [ -n "$(tail -c 1 -- "$f")" ]; then
+    if [ "$wrote" -eq 0 ] && [ -s "$f" ] && [ -n "$(tail -c 1 < "$f")" ]; then
         tried=${tried}0a;
         ( printf '\n' ) >> "$f" || return 1;
     fi;
@@ -181,7 +181,7 @@ restore_group() {
     if [ -z "$now" ]; then [ -z "$base" ]; return; fi;
     [ "$now" -ge "${base:-0}" ] || return 1;
     [ -n "$hexer" ] || return 1;
-    since=$(tail -c +$((${base:-0} + 1)) -- "$f" | hex);
+    since=$(tail -c +$((${base:-0} + 1)) < "$f" | hex);
     case $tried in "$since"*) roll_back "$base" ;; *) return 1 ;; esac;
 };
 n=0;

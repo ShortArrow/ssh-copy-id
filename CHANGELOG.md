@@ -8,6 +8,15 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed installation when `-t -` targets the file `-` on a Unix destination:
+  `tail -c 1 -- "$f"` consumed keys from standard input, so keys after the
+  first were missed and the first key could be appended to an existing
+  unterminated last line without a line break; the script now passes the file
+  to `tail` through input redirection. This affected releases from 0.0.1
+  onward; other dash-prefixed names were unaffected.
+
 ### Changed
 
 - The license texts are two files, `LICENSE-MIT` and `LICENSE-APACHE`, in place
