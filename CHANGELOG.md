@@ -10,11 +10,13 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ### Fixed
 
-- Fixed `-t -` on Unix destinations by redirecting the target file into both
-  `tail -- "$f"` calls. This prevents an existing nonempty file's final-newline
-  check from consuming keys, and prevents write-failure rollback from reading
-  stdin and removing another process's line or leaving a partial key. Other
-  dash-prefixed filenames were unaffected.
+- Fixed `-t -` on Unix destinations: `tail` could take the name `-` as stdin,
+  and now reads the target file through redirection. With a non-empty file,
+  keys after the first input line were neither written nor reported, and a key
+  could be joined to an unterminated last line. After a failed write, the
+  rollback could remove a line another process had added or, if the file was
+  absent or empty, leave a partly written key and lose the report of later
+  keys. Other dash-prefixed filenames were unaffected.
 
 ### Changed
 
