@@ -8,6 +8,13 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed recognition of OpenSSH 10.6+ post-quantum certificate types
+  `ssh-mldsa44-ed25519-cert` and `ssh-mldsa87-p384-cert`, so they are
+  installed without checking whether the key is already installed, like other
+  certificates
+
 ### Changed
 
 - The license texts are two files, `LICENSE-MIT` and `LICENSE-APACHE`, in place

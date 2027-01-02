@@ -308,13 +308,22 @@ fn trimmed_lines(text: &str) -> impl DoubleEndedIterator<Item = &str> {
 /// The suffix of certificate key types.
 const CERTIFICATE_SUFFIX: &[u8] = b"-cert-v01@openssh.com";
 
+/// The types of the post-quantum keys, whose certificates end in `-cert` alone.
+const POST_QUANTUM_PREFIX: &[u8] = b"ssh-mldsa";
+
+fn is_certificate_type(field: &[u8]) -> bool {
+    field.ends_with(CERTIFICATE_SUFFIX)
+        || (field.starts_with(POST_QUANTUM_PREFIX) && field.ends_with(b"-cert"))
+}
+
 /// Whether the first key entry of validated input is a certificate, whose type
-/// ends in `-cert-v01@openssh.com`.
+/// ends in `-cert-v01@openssh.com`, or in `-cert` for the post-quantum types
+/// from OpenSSH 10.6, which dropped the vendor suffix.
 ///
 /// `text` has passed `key_input::prepare`, so its first key entry line is
 /// `keytype base64` or `options keytype base64`, where options may quote spaces
 /// with double quotes. The base64 field cannot end in the suffix, so either of
-/// the first two fields ending in it is the key type.
+/// the first two fields being such a type is the key type.
 pub fn is_certificate(text: &[u8]) -> bool {
     let is_separator = |b: &u8| *b == b' ' || *b == b'\t';
     let Some(entry) = key_lines(text).into_iter().next().map(<[u8]>::trim_ascii) else {
@@ -327,7 +336,7 @@ pub fn is_certificate(text: &[u8]) -> bool {
         .position(|b| !is_separator(b))
         .unwrap_or(rest.len())..];
     let second = &rest[..rest.iter().position(is_separator).unwrap_or(rest.len())];
-    entry[..first_end].ends_with(CERTIFICATE_SUFFIX) || second.ends_with(CERTIFICATE_SUFFIX)
+    is_certificate_type(&entry[..first_end]) || is_certificate_type(second)
 }
 
 fn first_field_end(entry: &[u8]) -> usize {
