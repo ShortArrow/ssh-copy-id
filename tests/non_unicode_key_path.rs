@@ -23,7 +23,11 @@ fn list_key_given_with_i(stem: &PathBuf) -> Output {
     let mut public = stem.clone().into_os_string();
     public.push(".pub");
     fs::write(PathBuf::from(public), format!("{PUBLIC_KEY}\n")).unwrap();
+    let home = std::env::temp_dir().join(format!("ssh-copy-id-home-{}", std::process::id()));
+    fs::create_dir_all(home.join(".ssh")).unwrap();
     Command::new(env!("CARGO_BIN_EXE_ssh-copy-id"))
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
         .arg("-f")
         .arg("-n")
         .arg("-i")
