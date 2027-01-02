@@ -511,6 +511,36 @@ mod tests {
         assert_eq!(prepare(&given), ok("ssh-ed25519 {K}\n", 1));
     }
 
+    fn post_quantum_keys() -> [String; 2] {
+        [
+            format!("ssh-mldsa44-ed25519 {} me@here", "A".repeat(1828)),
+            format!("ssh-mldsa87-p384 {} me@here", "A".repeat(3624)),
+        ]
+    }
+
+    #[test]
+    fn a37_a_post_quantum_public_key_line_is_one_key() {
+        for line in post_quantum_keys() {
+            let given = format!("{line}\n").into_bytes();
+            assert_eq!(
+                prepare(&given),
+                Ok(PreparedInput {
+                    text: given.clone(),
+                    key_count: 1
+                }),
+                "{} characters",
+                line.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a38_post_quantum_public_keys_count_one_each_under_verbatim_reading() {
+        let [short, long] = post_quantum_keys();
+        let given = format!("{short}\n{long}\n").into_bytes();
+        assert_eq!(count(prepare_verbatim(&given)), Ok(2));
+    }
+
     #[test]
     fn c01_crlf_comment_and_blank_lines_are_sent_byte_for_byte() {
         let given = input("# c\r\n\r\nssh-ed25519 {K}\r\n");

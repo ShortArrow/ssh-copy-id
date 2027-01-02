@@ -1490,6 +1490,29 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn s59_post_quantum_public_key_lines_are_installed_whole() {
+        let home = Home::new();
+        let short = format!("ssh-mldsa44-ed25519 {} me@here", "A".repeat(1828));
+        let long = format!("ssh-mldsa87-p384 {} me@here", "A".repeat(3624));
+        let (report, _) = home.run(None, &format!("{short}\n{long}\n"));
+        assert_eq!(
+            report,
+            Report {
+                outcome: Outcome::Installed,
+                keys: vec![
+                    added(1, b".ssh/authorized_keys"),
+                    added(2, b".ssh/authorized_keys"),
+                ],
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(home.file(".ssh/authorized_keys")).unwrap(),
+            format!("{short}\n{long}\n")
+        );
+    }
+
     /// Puts a `restorecon` first on the script's `PATH` that writes its
     /// arguments, one per line, to `restorecon.args` in the home directory.
     fn with_recording_restorecon(home: &Home) -> &'static str {
