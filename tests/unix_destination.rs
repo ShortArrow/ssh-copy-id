@@ -841,3 +841,22 @@ fn i35_a_crlf_key_file_is_sent_as_given_and_the_key_logs_in() {
     assert_eq!(fixture.authorized_keys("pwuser"), format!("{line}\r\n"));
     assert!(fixture.logs_in_with(&key, "pwuser"));
 }
+
+#[test]
+#[ignore = "needs the L02 fixture image"]
+fn i36_a_target_file_named_dash_gets_every_key_after_a_missing_final_newline() {
+    let fixture = Fixture::start();
+    let setup = fixture.exec("pwuser", "printf 'existing' > ./-");
+    assert!(setup.status.success());
+    let key = keygen(&fixture.work, "new", "new@test");
+    let second = keygen(&fixture.work, "second", "second@test");
+    let lines = format!("{}{}", public_entry(&key), public_entry(&second));
+    fs::write(key.with_extension("pub"), &lines).unwrap();
+    let run = fixture.copy_id(&key, "pwuser", &["-t", "-"]);
+    assert_eq!(run.status.code(), Some(0), "{}", text(&run.stderr));
+    assert!(text(&run.stdout).contains("Number of key(s) added: 2\n"));
+    assert_eq!(
+        fixture.read_as_root("/home/pwuser/-"),
+        format!("existing\n{lines}")
+    );
+}
