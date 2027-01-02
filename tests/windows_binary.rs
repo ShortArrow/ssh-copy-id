@@ -48,7 +48,7 @@ fn imported_dlls(bytes: &[u8]) -> Vec<String> {
 }
 
 #[test]
-fn b01_executable_imports_no_c_runtime_dll() {
+fn b01_executable_imports_no_vcruntime_or_api_ms_win_crt_dll() {
     let bytes = fs::read(env!("CARGO_BIN_EXE_ssh-copy-id")).unwrap();
     let dlls = imported_dlls(&bytes);
     assert!(dlls.iter().any(|dll| dll == "kernel32.dll"), "{dlls:?}");

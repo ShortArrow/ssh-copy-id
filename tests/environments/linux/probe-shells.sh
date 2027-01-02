@@ -1,7 +1,8 @@
 #!/bin/sh
 # Validation row W09, Unix side: runs each candidate shell-family probe as the
-# SSH command of an account whose login shell is sh, dash, bash, or tcsh, with
-# and without a startup file that prints a line, and prints one line per run:
+# SSH command of an account whose login shell is sh, dash, bash, or tcsh, without
+# a startup file and, for the shells other than sh and dash, with one that prints
+# a line, and prints one line per run:
 # shell|startup|candidate|exit status|stdout as `sed -n l` shows it.
 # When /pwsh/pwsh.tar.gz exists (a PowerShell Linux release archive), pwsh is
 # extracted and also used as a login shell.

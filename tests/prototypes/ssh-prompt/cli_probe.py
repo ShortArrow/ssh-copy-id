@@ -39,14 +39,14 @@ def run_in_pty(command, prompt, answer, timeout=60):
 
 
 def logs_in(args, key, user):
-    result = subprocess.run(base_ssh(args, user) + ["-i", key, "-o", "IdentitiesOnly=yes",
+    result = subprocess.run(base_ssh(args) + ["-i", key, "-o", "IdentitiesOnly=yes",
                                                     "-o", "PreferredAuthentications=publickey",
                                                     "-o", "BatchMode=yes", f"{user}@127.0.0.1", "true"],
                             capture_output=True, timeout=30)
     return result.returncode == 0
 
 
-def base_ssh(args, user):
+def base_ssh(args):
     return [args.ssh, "-F", "none", "-p", str(args.port), "-o", f"UserKnownHostsFile={args.known_hosts}",
             "-o", "StrictHostKeyChecking=accept-new", "-o", "IdentityAgent=none"]
 
