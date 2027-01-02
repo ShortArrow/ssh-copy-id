@@ -10,8 +10,9 @@ Entries name the [differences from upstream](docs/compatibility.md) they add or 
 
 ### Fixed
 
-- Fixed recognition of OpenSSH 10.6+ post-quantum certificate types
-  `ssh-mldsa44-ed25519-cert` and `ssh-mldsa87-p384-cert`, so they are
+- Fixed recognition of the post-quantum certificate types
+  `ssh-mldsa44-ed25519-cert` (OpenSSH 10.6) and `ssh-mldsa87-p384-cert`
+  (OpenSSH 10.7), so they are
   installed without checking whether the key is already installed, like other
   certificates
 
